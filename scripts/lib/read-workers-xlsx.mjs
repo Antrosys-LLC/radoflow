@@ -255,7 +255,7 @@ export function readWorkers(path) {
       departmentOrder: current?.order ?? 999,
       name,
       // The newer sheet carries one number per person, the company roll.
-      roll: text(cells, "Company Roll."),
+      roll: text(cells, "Company Roll.") || text(cells, "COD#"),
       employeeCode: text(cells, "EMPLOYEE ID"),
       terminalId: text(cells, "TERMINAL ID"),
       designation: text(cells, "DESIGNATION"),

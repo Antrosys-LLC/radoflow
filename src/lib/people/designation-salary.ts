@@ -40,6 +40,44 @@ export function designationKey(designation: string | null | undefined): string {
     .trim();
 }
 
+export interface DesignationOption {
+  /** The spelling shown and saved — the commonest one among the people who hold it. */
+  label: string;
+  key: string;
+  people: number;
+  /** The rate most of them are paid, or null where there is no common rate. */
+  suggestion: SalarySuggestion | null;
+}
+
+/**
+ * Every designation people hold today, alphabetically, each with its usual
+ * salary. Terminated and suspended staff are left out so a designation nobody
+ * holds any more is not offered.
+ */
+export function designationOptions(people: readonly SalaryPerson[]): DesignationOption[] {
+  const groups = new Map<string, Map<string, number>>();
+  for (const person of people) {
+    if (person.status !== "active") continue;
+    const key = designationKey(person.designation);
+    if (!key) continue;
+    const spelling = (person.designation ?? "").replace(/\s+/g, " ").trim();
+    const spellings = groups.get(key) ?? new Map<string, number>();
+    spellings.set(spelling, (spellings.get(spelling) ?? 0) + 1);
+    groups.set(key, spellings);
+  }
+  return [...groups]
+    .map(([key, spellings]) => {
+      const sorted = [...spellings].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+      return {
+        label: sorted[0]![0],
+        key,
+        people: [...spellings.values()].reduce((a, b) => a + b, 0),
+        suggestion: suggestSalary(key, people),
+      };
+    })
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
 export function suggestSalary(
   designation: string | null | undefined,
   people: readonly SalaryPerson[],

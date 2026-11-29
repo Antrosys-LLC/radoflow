@@ -27,7 +27,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { suggestSalary, type SalarySuggestion } from "@/lib/people/designation-salary";
+import { designationKey, type SalarySuggestion } from "@/lib/people/designation-salary";
+import { DesignationField } from "./designation-field";
 import { matchesPerson } from "@/lib/people/match";
 import { SwipeToConfirm } from "@/components/swipe-to-confirm";
 import { Avatar, Card, SectionTitle } from "@/components/ui-kit";
@@ -370,6 +371,7 @@ export function UsersManager({
           sites={sites}
           departments={departments}
           shifts={shifts}
+          people={users}
           onClose={() => setEditing(null)}
         />
       ) : null}
@@ -970,12 +972,11 @@ function AddUserDialog({
               <input name="phone" type="tel" className={INPUT} placeholder="+92 300 1234567" />
             </Field>
             <Field label={t.users.designation}>
-              <input
-                name="designation"
+              <DesignationField
+                people={people}
                 className={INPUT}
                 placeholder={t.users.designationPlaceholder}
-                onChange={(event) => {
-                  const found = suggestSalary(event.target.value, people);
+                onChange={(_designation, found) => {
                   setSuggestion(found);
                   if (found && !salaryEdited) {
                     setSalary(String(found.salary));
@@ -1312,15 +1313,18 @@ function EditProfileDialog({
   sites,
   departments,
   shifts,
+  people,
   onClose,
 }: {
   user: UserRow;
   sites: Option[];
   departments: DepartmentOption[];
   shifts: Option[];
+  people: UserRow[];
   onClose: () => void;
 }) {
   const t = useDictionary();
+  const [designationHint, setDesignationHint] = useState<SalarySuggestion | null>(null);
   const [state, formAction] = useActionState(updateUserProfile, INITIAL);
   const router = useRouter();
 
@@ -1400,12 +1404,26 @@ function EditProfileDialog({
               />
             </Field>
             <Field label={t.users.designation}>
-              <input
-                name="designation"
-                defaultValue={user.designation ?? ""}
+              <DesignationField
+                people={people}
+                defaultValue={user.designation}
                 className={INPUT}
                 placeholder={t.users.designationPlaceholder}
+                onChange={(designation, found) => {
+                  setDesignationHint(
+                    found && designationKey(designation) !== designationKey(user.designation)
+                      ? found
+                      : null,
+                  );
+                }}
               />
+              {designationHint ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Usual salary for this designation: Rs{" "}
+                  {designationHint.salary.toLocaleString("en-PK")}. Salary is not changed here; use
+                  Pay to update it.
+                </p>
+              ) : null}
             </Field>
           </div>
 

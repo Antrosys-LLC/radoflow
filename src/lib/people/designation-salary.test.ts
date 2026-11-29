@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { designationKey, suggestSalary, type SalaryPerson } from "./designation-salary";
+import { designationKey, designationOptions, suggestSalary, type SalaryPerson } from "./designation-salary";
 
 const person = (designation: string, monthlySalary: number, over: Partial<SalaryPerson> = {}): SalaryPerson => ({
   designation,
@@ -53,5 +53,21 @@ describe("suggestSalary", () => {
   it("offers nothing when two amounts split a designation evenly", () => {
     const staff = [...many("Checker", 27_000, 2), ...many("Checker", 35_140, 2)];
     expect(suggestSalary("Checker", staff)).toBeNull(); // 50% share is not a rate
+  });
+});
+
+describe("designationOptions", () => {
+  it("lists each active designation once, with its usual salary", () => {
+    const staff = [
+      ...many("Helper", 25_000, 5),
+      person("HELPER.", 25_000),
+      ...many("Operator", 31_000, 1),
+      person("Operator", 50_000),
+      person("Guard", 20_000, { status: "terminated" }),
+    ];
+    const options = designationOptions(staff);
+    expect(options.map((o) => o.label)).toEqual(["Helper", "Operator"]);
+    expect(options[0]!.suggestion?.salary).toBe(25_000);
+    expect(options[1]!.suggestion).toBeNull();
   });
 });

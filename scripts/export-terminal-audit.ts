@@ -277,7 +277,7 @@ const summaryRows = deptNames.map((dept) => {
     list.length,
     act.length,
     ...devices.map((_: any, i: number) => act.filter((a) => a.present[i]).length),
-    ...devices.map((_: any, i: number) => act.filter((a) => a.present[i] && a.fingers[i] > 0).length),
+    ...devices.map((_: any, i: number) => act.filter((a) => a.present[i] && (a.fingers[i] ?? 0) > 0).length),
     ...devices.map((_: any, i: number) => act.filter((a) => a.present[i] && a.faces[i]).length),
     ...devices.map((_: any, i: number) => act.filter((a) => a.present[i] && a.cards[i] !== "No card").length),
     list.filter((a) => a.severity === "absent").length,

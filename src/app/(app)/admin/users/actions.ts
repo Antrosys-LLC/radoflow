@@ -172,6 +172,13 @@ export async function createUser(_prev: UserResult, form: FormData): Promise<Use
     await admin.from("profiles").update({ salary_from: joinedOn } as never).eq("id", created.user.id);
   }
 
+  // The father's name is optional and fail-soft for the same reason: until the
+  // migration is run the column is absent, and the person must still be created.
+  const fatherName = text(form, "father_name");
+  if (fatherName) {
+    await admin.from("profiles").update({ father_name: fatherName } as never).eq("id", created.user.id);
+  }
+
   if (holder) {
     await moveRecords(admin, {
       number: holder.device_pin ?? employeeCode.replace(/\D/g, ""),

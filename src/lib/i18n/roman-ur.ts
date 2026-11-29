@@ -1387,6 +1387,8 @@ const roman: Dictionary = {
       "Mulazim code hi un ka ZKTeco K50 fingerprint number hai — terminal par usi number se indraaj karein aur punch khud jur jayein ge.",
     fullName: "Poora naam",
     fullNamePlaceholder: "Imran Sheikh",
+    fatherName: "Walid ka naam (zaroori nahi)",
+    fatherNamePlaceholder: "Abdul Rehman",
     employeeCode: "Unique ID / K50 number",
     cnic: "Shanakhti card (sign in)",
     tempPassword: "Aarzi password",

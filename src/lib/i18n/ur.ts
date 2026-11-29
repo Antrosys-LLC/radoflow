@@ -1356,6 +1356,8 @@ const ur: Dictionary = {
       "ملازم کوڈ ہی ان کا ZKTeco K50 فنگر پرنٹ نمبر ہے — ٹرمینل پر اسی نمبر سے اندراج کریں اور پنچ خود جڑ جائیں گے۔",
     fullName: "پورا نام",
     fullNamePlaceholder: "عمران شیخ",
+    fatherName: "والد کا نام (اختیاری)",
+    fatherNamePlaceholder: "عبدالرحمٰن",
     employeeCode: "یونیک آئی ڈی / K50 نمبر",
     cnic: "شناختی کارڈ (سائن اِن)",
     tempPassword: "عارضی پاس ورڈ",

@@ -915,6 +915,13 @@ function AddUserDialog({
                 placeholder={t.users.fullNamePlaceholder}
               />
             </Field>
+            <Field label={t.users.fatherName}>
+              <input
+                name="father_name"
+                className={INPUT}
+                placeholder={t.users.fatherNamePlaceholder}
+              />
+            </Field>
             <Field label={t.users.employeeCode}>
               <input
                 name="employee_code"

@@ -1787,6 +1787,8 @@ const en = {
       "The employee code is used as their ZKTeco K50 fingerprint ID — enrol them on the terminal with the same number and the punches link themselves.",
     fullName: "Full name",
     fullNamePlaceholder: "Imran Sheikh",
+    fatherName: "Father's name (optional)",
+    fatherNamePlaceholder: "Abdul Rehman",
     employeeCode: "Unique ID / K50 ID",
     cnic: "CNIC (sign-in)",
     tempPassword: "Temporary password",

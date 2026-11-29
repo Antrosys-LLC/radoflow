@@ -27,7 +27,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { designationKey, type SalarySuggestion } from "@/lib/people/designation-salary";
+import { designationKey } from "@/lib/people/designation-salary";
 import { DesignationField } from "./designation-field";
 import { matchesPerson } from "@/lib/people/match";
 import { SwipeToConfirm } from "@/components/swipe-to-confirm";
@@ -860,7 +860,7 @@ function AddUserDialog({
    * chosen the pay type themselves; after that the form never overwrites them.
    */
   const [salary, setSalary] = useState("0");
-  const [suggestion, setSuggestion] = useState<SalarySuggestion | null>(null);
+  const [suggestion, setSuggestion] = useState<number | null>(null);
   const [salaryEdited, setSalaryEdited] = useState(false);
   const [payClassEdited, setPayClassEdited] = useState(false);
   const router = useRouter();
@@ -973,13 +973,12 @@ function AddUserDialog({
             </Field>
             <Field label={t.users.designation}>
               <DesignationField
-                people={people}
                 className={INPUT}
                 placeholder={t.users.designationPlaceholder}
                 onChange={(_designation, found) => {
                   setSuggestion(found);
                   if (found && !salaryEdited) {
-                    setSalary(String(found.salary));
+                    setSalary(String(found));
                     if (!payClassEdited) setPayClass("monthly");
                   }
                 }}
@@ -1120,8 +1119,7 @@ function AddUserDialog({
                 {suggestion ? (
                   <p className="mt-1 text-xs text-muted-foreground">
                     Usual salary for this designation: Rs{" "}
-                    {suggestion.salary.toLocaleString("en-PK")} ({suggestion.people} of{" "}
-                    {suggestion.of} people). You can change it.
+                    {suggestion.toLocaleString("en-PK")}. You can change it.
                   </p>
                 ) : null}
               </Field>
@@ -1324,7 +1322,7 @@ function EditProfileDialog({
   onClose: () => void;
 }) {
   const t = useDictionary();
-  const [designationHint, setDesignationHint] = useState<SalarySuggestion | null>(null);
+  const [designationHint, setDesignationHint] = useState<number | null>(null);
   const [state, formAction] = useActionState(updateUserProfile, INITIAL);
   const router = useRouter();
 
@@ -1405,7 +1403,6 @@ function EditProfileDialog({
             </Field>
             <Field label={t.users.designation}>
               <DesignationField
-                people={people}
                 defaultValue={user.designation}
                 className={INPUT}
                 placeholder={t.users.designationPlaceholder}
@@ -1420,7 +1417,7 @@ function EditProfileDialog({
               {designationHint ? (
                 <p className="mt-1 text-xs text-muted-foreground">
                   Usual salary for this designation: Rs{" "}
-                  {designationHint.salary.toLocaleString("en-PK")}. Salary is not changed here; use
+                  {designationHint.toLocaleString("en-PK")}. Salary is not changed here; use
                   Pay to update it.
                 </p>
               ) : null}

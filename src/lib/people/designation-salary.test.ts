@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { designationKey, designationOptions, suggestSalary, type SalaryPerson } from "./designation-salary";
+import { designationKey, findListedDesignation, suggestSalary, type SalaryPerson } from "./designation-salary";
 
 const person = (designation: string, monthlySalary: number, over: Partial<SalaryPerson> = {}): SalaryPerson => ({
   designation,
@@ -56,18 +56,21 @@ describe("suggestSalary", () => {
   });
 });
 
-describe("designationOptions", () => {
-  it("lists each active designation once, with its usual salary", () => {
-    const staff = [
-      ...many("Helper", 25_000, 5),
-      person("HELPER.", 25_000),
-      ...many("Operator", 31_000, 1),
-      person("Operator", 50_000),
-      person("Guard", 20_000, { status: "terminated" }),
-    ];
-    const options = designationOptions(staff);
-    expect(options.map((o) => o.label)).toEqual(["Helper", "Operator"]);
-    expect(options[0]!.suggestion?.salary).toBe(25_000);
-    expect(options[1]!.suggestion).toBeNull();
+describe("findListedDesignation", () => {
+  it("matches a merged name or any spelling found in the register", () => {
+    expect(findListedDesignation("asist.")?.name).toBe("Assistant");
+    expect(findListedDesignation("OPT")?.name).toBe("Operator");
+    expect(findListedDesignation("Helper")?.salary).toBe(25_000);
+  });
+
+  it("knows nothing about a designation that is not listed", () => {
+    expect(findListedDesignation("Rocket Scientist")).toBeNull();
+    expect(findListedDesignation("")).toBeNull();
+  });
+
+  it("prices only designations where most people share one salary", () => {
+    expect(findListedDesignation("Operator")?.salary).toBeNull();
+    expect(findListedDesignation("Loader")?.salary).toBeNull();
+    expect(findListedDesignation("Company Security")?.salary).toBeNull();
   });
 });

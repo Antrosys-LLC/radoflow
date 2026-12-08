@@ -280,6 +280,49 @@ export function sundayWork(
   return { hours, days: count };
 }
 
+/**
+ * What a person's worked default Sundays pay.
+ *
+ * A Sunday's duty hours count double: a full duty Sunday is two days' pay, at
+ * `2 × dutyHourly` an hour (a monthly person's `dutyHourly` is their daily rate
+ * over their duty hours, so eight of eight, or twelve of twelve, is two days).
+ * Only the duty is doubled. Hours past the duty are ordinary overtime at
+ * `overtime` an hour, uncapped as every Sunday hour always was. The office's
+ * decision, 2026-12-08; before it every Sunday hour was overtime at an eighth
+ * of the day.
+ *
+ * The hours are read off `splitDayHours`, so a Sunday that pays nothing there
+ * (no overtime, adjusted in leave) pays nothing here either.
+ */
+export function sundayPay(
+  days: readonly AttendanceDay[],
+  rule: PayRule,
+  dutyHours: number | undefined,
+  terms: DutyTerms,
+  rates: { dutyHourly: number; overtime: number },
+): { hours: number; days: number; dutyHours: number; overtimeHours: number; amount: number } {
+  const duty = dutyHours && dutyHours > 0 ? dutyHours : rule.standardHoursPerDay;
+  let dutyPart = 0;
+  let overtimePart = 0;
+  let count = 0;
+  for (const day of days) {
+    if (!(isSunday(day.workDate) && day.dayType === "off")) continue;
+    const worked = splitDayHours(day, rule, dutyHours, terms).overtime;
+    if (worked <= 0) continue;
+    const onDuty = Math.min(worked, duty);
+    dutyPart = round2(dutyPart + onDuty);
+    overtimePart = round2(overtimePart + worked - onDuty);
+    count += 1;
+  }
+  return {
+    hours: round2(dutyPart + overtimePart),
+    days: count,
+    dutyHours: dutyPart,
+    overtimeHours: overtimePart,
+    amount: round2(dutyPart * 2 * rates.dutyHourly + overtimePart * rates.overtime),
+  };
+}
+
 /** Adds a day's buckets into a running period total. */
 export function addBuckets(total: HourBuckets, day: HourBuckets): HourBuckets {
   return {

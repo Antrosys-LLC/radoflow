@@ -12,7 +12,14 @@ import {
   withoutCardDepartments,
 } from "@/lib/people/canteen-cards";
 import { matchesPerson } from "@/lib/people/match";
-import { dailyRate, isSunday, overtimeRate, roundMoney, splitDayHours } from "@/lib/payroll/hours";
+import {
+  dailyRate,
+  isSunday,
+  overtimeRate,
+  roundMoney,
+  splitDayHours,
+  sundayPay,
+} from "@/lib/payroll/hours";
 import { calculateLatePenalties } from "@/lib/payroll/late";
 import { toLateTier } from "@/lib/payroll/mappers";
 import {
@@ -281,14 +288,19 @@ export default async function DepthAttendanceLogPage({
       };
       const b = splitDayHours(day, rule, dutyHours);
       const attended = day.status === "present" || day.status === "partial";
-      // A Sunday off-day's overtime is Sunday work, paid at the overtime rate.
-      const sundayOt = sunday && day.dayType === "off" ? b.overtime : 0;
+      // A Sunday off-day's hours are Sunday work: the duty hours count double,
+      // the rest is overtime — priced exactly as payroll prices it.
+      const sundayWorked = sundayPay([day], rule, dutyHours, {}, {
+        dutyHourly: dutyHours > 0 ? perDay / dutyHours : 0,
+        overtime: perOt,
+      });
+      const sundayOt = sundayWorked.hours;
       const weekdayOt = roundMoney(b.overtime - sundayOt);
       const offHours = roundMoney(sundayOt + b.weekend + b.holiday);
       const dayPay = priced && attended && !sunday ? roundMoney(perDay) : 0;
       const overtimePay = roundMoney(weekdayOt * perOt);
       const offPay = priced
-        ? roundMoney(sundayOt * perOt + b.weekend * weekendRate + b.holiday * holidayRate)
+        ? roundMoney(sundayWorked.amount + b.weekend * weekendRate + b.holiday * holidayRate)
         : 0;
       const lateDeduction =
         priced && !person.flexible_hours
@@ -478,7 +490,8 @@ export default async function DepthAttendanceLogPage({
           <p className="text-xs text-muted-foreground">
             Day pay is the daily rate (monthly salary ÷ {daysInMonth} days) for each day attended,
             Sundays excepted. Overtime is the daily rate ÷ 8 per hour, capped at four hours a
-            working day. Sunday hours are all overtime. Late deduction follows the active late
+            working day. On a Sunday the duty hours count double (a full duty Sunday is two days)
+            and the hours past duty are overtime, uncapped. Late deduction follows the active late
             ladder.{" "}
             {period
               ? ""

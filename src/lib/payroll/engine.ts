@@ -9,7 +9,7 @@ import {
   overtimeRate,
   roundMoney,
   splitDayHours,
-  sundayWork,
+  sundayPay as sundayPayOf,
   type DutyTerms,
 } from "./hours";
 import { calculateLatePenalties } from "./late";
@@ -301,18 +301,22 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   const weekendRate = employee.weekendHourlyRate ?? rule.weekendHourlyRate;
   const holidayRate = employee.holidayHourlyRate ?? rule.holidayHourlyRate;
 
-  const otPay = roundMoney(hours.overtime * otRate);
-
   /*
-   * Sunday hours are overtime by rule and keep the overtime rate, but they get
-   * their own line: "overtime 40 h" hides it when 32 of those were Sundays. The
-   * two lines add up to `otPay` exactly — Sunday is rounded first, weekday
-   * overtime takes the rest.
+   * Sunday hours sit in the overtime bucket, but they are priced on their own
+   * line: a Sunday's duty hours count double (a full duty Sunday is two days'
+   * pay) and only the hours past the duty are paid at the overtime rate. See
+   * `sundayPay`. `otPay` is weekday overtime plus Sunday, as it always was.
    */
-  const sunday = sundayWork(days, rule, dutyHours, terms);
-  const sundayPay = roundMoney(Math.min(otPay, sunday.hours * otRate));
-  const weekdayOtPay = roundMoney(otPay - sundayPay);
+  const dutyHourly = isMonthly
+    ? dutyHours > 0
+      ? perDay / dutyHours
+      : 0
+    : employee.hourlyRate;
+  const sunday = sundayPayOf(days, rule, dutyHours, terms, { dutyHourly, overtime: otRate });
+  const sundayPay = sunday.amount;
   const weekdayOtHours = roundMoney(hours.overtime - sunday.hours);
+  const weekdayOtPay = roundMoney(weekdayOtHours * otRate);
+  const otPay = roundMoney(weekdayOtPay + sundayPay);
 
   if (weekdayOtPay > 0) {
     lines.push({
@@ -327,11 +331,13 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   if (sundayPay > 0) {
     lines.push({
       code: "SUNDAY",
-      label: "Sunday work",
+      label:
+        sunday.overtimeHours > 0
+          ? `Sunday work (${sunday.dutyHours} duty h at double, ${sunday.overtimeHours} h overtime)`
+          : "Sunday work (duty at double)",
       kind: "earning",
       hours: sunday.hours,
       days: sunday.days,
-      rate: otRate,
       amount: sundayPay,
     });
   }

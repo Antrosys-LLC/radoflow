@@ -33,7 +33,7 @@ import {
   overtimeRate,
   roundMoney,
   splitDayHours,
-  sundayWork,
+  sundayPay,
 } from "@/lib/payroll/hours";
 import { calculateLatePenalties } from "@/lib/payroll/late";
 import { toLateTier } from "@/lib/payroll/mappers";
@@ -383,11 +383,9 @@ export default async function AttendanceLogPage({
 
     const buckets = asDays.map((d) => splitDayHours(d, rule, dutyHours));
     const workingDays = countWorkingDays(asDays);
-    const sunday = sundayWork(asDays, rule, dutyHours);
     const offHours = buckets.reduce((total, b) => total + b.weekend, 0);
     const holidayHours = buckets.reduce((total, b) => total + b.holiday, 0);
     const allOvertime = buckets.reduce((total, b) => total + b.overtime, 0);
-    const weekdayOvertime = roundMoney(allOvertime - sunday.hours);
 
     // A contractor is billed as a firm and a fixed salary is not earned by the
     // day, so neither is priced here — as before.
@@ -395,6 +393,12 @@ export default async function AttendanceLogPage({
     const salary = terms?.monthlySalary ?? 0;
     const perDay = priced ? dailyRate(salary, daysInMonth) : 0;
     const perOt = priced ? overtimeRate(salary, daysInMonth) : 0;
+    // Sunday duty hours count double, the rest is overtime — as payroll prices it.
+    const sunday = sundayPay(asDays, rule, dutyHours, {}, {
+      dutyHourly: dutyHours > 0 ? perDay / dutyHours : 0,
+      overtime: perOt,
+    });
+    const weekdayOvertime = roundMoney(allOvertime - sunday.hours);
     const weekendRate = terms?.weekendRate ?? rule.weekendHourlyRate;
     const holidayRate = terms?.holidayRate ?? rule.holidayHourlyRate;
     const lateAmount =
@@ -411,7 +415,7 @@ export default async function AttendanceLogPage({
       sundayDays: sunday.days,
       sundayHours: roundMoney(sunday.hours + offHours + holidayHours),
       sundayPay: priced
-        ? roundMoney(sunday.hours * perOt + offHours * weekendRate + holidayHours * holidayRate)
+        ? roundMoney(sunday.amount + offHours * weekendRate + holidayHours * holidayRate)
         : 0,
       overtimePay: roundMoney(weekdayOvertime * perOt),
       lateAmount,

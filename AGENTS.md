@@ -43,6 +43,12 @@ Rules worth knowing before editing:
   Hours past the ceiling are recorded but dropped, never moved into the duty
   bucket — paying them at the duty rate would reintroduce the uncapped cost the
   ceiling exists to prevent. Sundays are exempt: every Sunday hour is overtime.
+- **A Sunday's duty hours count double** (the office's decision, 2026-12-08).
+  A Sunday is still never a working day and earns no base pay, but its first
+  `duty_hours` are paid at `2 × daily rate ÷ duty_hours` an hour — a full duty
+  Sunday is two days — and only the hours past duty are overtime at
+  `daily rate ÷ 8`, uncapped (`sundayPay` in `hours.ts`). Before this every
+  Sunday hour was overtime at an eighth of the day.
 - **`flexible_hours` means no in or out time is enforced.** Lateness is never
   recorded for that person, whatever shift they are rostered to. Hours and
   overtime are still counted from the punches.

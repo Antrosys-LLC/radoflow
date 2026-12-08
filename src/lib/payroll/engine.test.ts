@@ -600,9 +600,11 @@ describe("monthly payroll", () => {
       daysInMonth: 31,
     });
 
-    // Every Sunday hour is overtime at an eighth of the day, for both.
-    expect(guard.otPay).toBe(1935.48);
-    expect(operator.otPay).toBe(1935.48);
+    // A day is 40,000 ÷ 31 = ₨1,290.32. The guard's twelve are all duty, so
+    // count double: two days. The operator's first eight are duty at double
+    // (two days) and the last four overtime at ₨161.29 an hour.
+    expect(guard.otPay).toBe(2580.64);
+    expect(operator.otPay).toBe(3225.8); // 2,580.64 + 4 × 161.29
     // And a Sunday is never a working day, so neither earns base pay for it.
     expect(guard.basePay).toBe(0);
     expect(operator.workingDays).toBe(0);

@@ -76,15 +76,24 @@ describe("Sundays, overtime and lateness on their own", () => {
 
     expect(row.sundayDays).toBe(1);
     expect(row.sundayHours).toBe(6);
-    expect(row.sundayAmount).toBe(750); // 6 h × ₨125
+    expect(row.sundayAmount).toBe(1_500); // 6 duty h at double: 6 × ₨250
 
     expect(row.hours).toBe(2);
     expect(row.hourAmount).toBe(250); // 2 h × ₨125
   });
 
+  it("counts a full duty Sunday as two days and pays only the hours past duty as overtime", () => {
+    const eight = register([day("2026-08-09", { dayType: "off", hoursWorked: 8 })]);
+    expect(eight.row.sundayAmount).toBe(2_000); // two ₨1,000 days
+
+    const twelve = register([day("2026-08-09", { dayType: "off", hoursWorked: 12 })]);
+    expect(twelve.row.sundayAmount).toBe(2_500); // two days + 4 h × ₨125
+    expect(twelve.row.sundayHours).toBe(12);
+  });
+
   it("splits without changing the total paid", () => {
     const { result, row } = register(month);
-    expect(result.otPay).toBe(1_000);
+    expect(result.otPay).toBe(1_750);
     expect(row.sundayAmount + row.hourAmount).toBe(result.otPay);
     expect(row.gross).toBe(row.dayAmount + row.sundayAmount + row.hourAmount);
   });

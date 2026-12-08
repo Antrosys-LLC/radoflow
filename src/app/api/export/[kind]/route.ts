@@ -194,6 +194,7 @@ interface LogRow {
   status: string | null;
   minutes_late: number | null;
   is_late: boolean | null;
+  day_type: string | null;
 }
 
 export async function GET(request: NextRequest, context: { params: Promise<{ kind: string }> }) {
@@ -536,7 +537,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
           supabase
             .from("attendance_days")
             .select(
-              "profile_id, work_date, first_in, last_out, regular_hours, status, minutes_late, is_late",
+              "profile_id, work_date, first_in, last_out, regular_hours, status, minutes_late, is_late, day_type",
             )
             .in("profile_id", ids)
             .gte("work_date", from)
@@ -595,8 +596,16 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
           checkIn: row?.first_in ? formatTime(row.first_in) : "—",
           checkOut: row?.last_out ? formatTime(row.last_out) : "—",
           hours: hours(Number(row?.regular_hours ?? 0)),
-          // A flexible-hours person is never late, whatever the stored flag says.
-          late: row && !person.flexible_hours && row.is_late ? (row.minutes_late ?? 0) : 0,
+          // A flexible-hours person is never late, whatever the stored flag says,
+          // and nobody is late for a day off or a holiday — payroll deducts none.
+          late:
+            row &&
+            !person.flexible_hours &&
+            row.is_late &&
+            row.day_type !== "off" &&
+            row.day_type !== "holiday"
+              ? (row.minutes_late ?? 0)
+              : 0,
           status: stateOf(person, row, date),
           punched: Boolean(row?.first_in),
         };

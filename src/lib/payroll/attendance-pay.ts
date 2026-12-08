@@ -1,0 +1,92 @@
+import { calculatePayroll } from "./engine";
+import { accumulateHours, roundMoney, round2, sundayWork } from "./hours";
+import type { AttendanceDay, Employee, LatePenaltyTier, PayRule } from "./types";
+
+/**
+ * What somebody's attendance is worth, for the attendance screens.
+ *
+ * This asks the payroll engine rather than pricing days a second time. The
+ * screens used to do their own arithmetic and paid a short day in full to
+ * somebody with no fixed hours, so their totals disagreed with the pay run
+ * printed underneath them. Allowances, advances and loans are not attendance
+ * and are left to the run.
+ */
+export interface AttendancePay {
+  /** Base pay, including a marked second duty. */
+  dayPay: number;
+  overtimePay: number;
+  /** Sunday, holiday and off-day work. */
+  offPay: number;
+  lateDeduction: number;
+  total: number;
+  /** Days of salary behind `dayPay`: a short day with no fixed hours is a part. */
+  paidDays: number;
+  dutyHours: number;
+  /** Weekday overtime hours. */
+  overtimeHours: number;
+  offHours: number;
+  sundayDays: number;
+  /** A fixed salary is paid for the period, so no single date carries it. */
+  fixed: boolean;
+}
+
+export function attendancePay(input: {
+  employee: Employee;
+  days: readonly AttendanceDay[];
+  rule: PayRule;
+  tiers: readonly LatePenaltyTier[];
+  daysInMonth: number;
+  employedDays?: number;
+}): AttendancePay {
+  const { employee, days, rule, tiers, daysInMonth, employedDays } = input;
+  const dutyHours = employee.dutyHours ?? rule.standardHoursPerDay;
+  const terms = {
+    overtimeEligible: employee.overtimeEligible ?? true,
+    sundayPolicy: employee.sundayPolicy ?? ("off" as const),
+  };
+  const hours = accumulateHours(days, rule, dutyHours, terms);
+  const sunday = sundayWork(days, rule, dutyHours, terms);
+  const worked = {
+    dutyHours: hours.regular,
+    overtimeHours: round2(hours.overtime - sunday.hours),
+    offHours: round2(sunday.hours + hours.weekend + hours.holiday),
+    sundayDays: sunday.days,
+    fixed: employee.payClass === "monthly" && !employee.requiresAttendance,
+  };
+
+  // A contract firm is billed once and an exempt person is not on payroll.
+  if (employee.workerType === "contractor" || employee.payrollExempt) {
+    return {
+      ...worked,
+      dayPay: 0,
+      overtimePay: 0,
+      offPay: 0,
+      lateDeduction: 0,
+      total: 0,
+      paidDays: 0,
+    };
+  }
+
+  const result = calculatePayroll({
+    employee,
+    days,
+    rule,
+    latePenaltyTiers: tiers,
+    daysInMonth,
+    ...(employedDays === undefined ? {} : { employedDays }),
+  });
+  const line = (code: string) => result.lines.find((l) => l.code === code)?.amount ?? 0;
+  const dayPay = result.basePay;
+  const overtimePay = line("OT");
+  const offPay = roundMoney(line("SUNDAY") + result.weekendPay + result.holidayPay);
+
+  return {
+    ...worked,
+    dayPay,
+    overtimePay,
+    offPay,
+    lateDeduction: result.latePenalty,
+    total: roundMoney(Math.max(0, dayPay + overtimePay + offPay - result.latePenalty)),
+    paidDays: result.dailyRate > 0 ? round2(dayPay / result.dailyRate) : 0,
+  };
+}

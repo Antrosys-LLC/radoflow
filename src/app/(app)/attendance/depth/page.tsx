@@ -12,18 +12,10 @@ import {
   withoutCardDepartments,
 } from "@/lib/people/canteen-cards";
 import { matchesPerson } from "@/lib/people/match";
-import {
-  dailyRate,
-  isDoubleDutyNote,
-  isSunday,
-  overtimeRate,
-  roundMoney,
-  secondDutyHours,
-  splitDayHours,
-  sundayPay,
-} from "@/lib/payroll/hours";
-import { calculateLatePenalties } from "@/lib/payroll/late";
-import { toLateTier } from "@/lib/payroll/mappers";
+import { attendancePay } from "@/lib/payroll/attendance-pay";
+import { employedDaysInMonth } from "@/lib/payroll/employment";
+import { isDoubleDutyNote, isSunday, roundMoney } from "@/lib/payroll/hours";
+import { toEmployee, toLateTier } from "@/lib/payroll/mappers";
 import {
   DEFAULT_PAY_RULE,
   type AttendanceDay,
@@ -54,9 +46,9 @@ export const dynamic = "force-dynamic";
  * and, when the range is exactly a pay period that has been run, the run's own
  * deductions (advances, loans, suit) and net.
  *
- * Priced with the same functions and the same rules as the Attendance Log
- * summary (`splitDayHours`, `dailyRate`, `overtimeRate`, the late ladder), so
- * the day rows here add up to the figures on that screen.
+ * Priced by the payroll engine itself (`attendancePay`), one date at a time
+ * for the rows and the whole range at once for the totals, so the totals are
+ * the pay run's own figures.
  */
 
 /** A page of a whole factory's month is thirteen thousand rows; nobody reads that. */
@@ -93,6 +85,9 @@ interface Person {
   flexible_hours: boolean | null;
   weekend_hourly_rate: number | null;
   holiday_hourly_rate: number | null;
+  requires_attendance: boolean;
+  salary_from: string | null;
+  left_on: string | null;
 }
 
 /** One priced calendar date for one person. */
@@ -159,7 +154,7 @@ export default async function DepthAttendanceLogPage({
     supabase
       .from("profiles")
       .select(
-        "id, full_name, employee_code, department_id, duty_hours, monthly_salary, worker_type, flexible_hours, weekend_hourly_rate, holiday_hourly_rate",
+        "id, full_name, employee_code, department_id, duty_hours, monthly_salary, worker_type, flexible_hours, weekend_hourly_rate, holiday_hourly_rate, requires_attendance, pay_class, hourly_rate, ot_hourly_rate, sunday_policy, overtime_eligible, payroll_exempt, salary_from, left_on",
       )
       .eq("status", "active")
       .order("full_name")
@@ -251,15 +246,32 @@ export default async function DepthAttendanceLogPage({
     : [];
   const itemOf = new Map(items.map((i) => [i.profile_id, i]));
 
-  function price(person: Person): PricedDay[] {
-    const dutyHours = Number(person.duty_hours ?? 8);
-    const salary = Number(person.monthly_salary ?? 0);
-    const priced = person.worker_type !== "contractor" && dutyHours > 0;
-    const perDay = priced ? dailyRate(salary, daysInMonth) : 0;
-    const perOt = priced ? overtimeRate(salary, daysInMonth) : 0;
-    const weekendRate = person.weekend_hourly_rate ?? rule.weekendHourlyRate;
-    const holidayRate = person.holiday_hourly_rate ?? rule.holidayHourlyRate;
+  const toDay = (row: DayRow): AttendanceDay => ({
+    workDate: row.work_date,
+    dayType: (row.day_type ?? "workday") as DayType,
+    hoursWorked: Number(row.regular_hours ?? 0),
+    status: (row.status ?? "pending") as AttendanceDay["status"],
+    minutesLate: row.minutes_late ?? 0,
+    hoursAreFinal: row.hours_are_final ?? false,
+    doubleDuty: isDoubleDutyNote(row.note),
+  });
 
+  const payOf = (person: Person, attendance: AttendanceDay[]) =>
+    attendancePay({
+      employee: toEmployee(person as unknown as Record<string, unknown>),
+      days: attendance,
+      rule,
+      tiers,
+      daysInMonth,
+      employedDays: employedDaysInMonth(
+        `${from.slice(0, 7)}-01`,
+        daysInMonth,
+        person.salary_from,
+        person.left_on,
+      ),
+    });
+
+  function price(person: Person): PricedDay[] {
     return dates.map((date) => {
       const row = dayOf.get(`${person.id}|${date}`) ?? null;
       const sunday = isSunday(date);
@@ -280,77 +292,52 @@ export default async function DepthAttendanceLogPage({
           total: 0,
         };
       }
-      const day: AttendanceDay = {
-        workDate: row.work_date,
-        dayType: (row.day_type ?? "workday") as DayType,
-        hoursWorked: Number(row.regular_hours ?? 0),
-        status: (row.status ?? "pending") as AttendanceDay["status"],
-        minutesLate: row.minutes_late ?? 0,
-        hoursAreFinal: row.hours_are_final ?? false,
-        doubleDuty: isDoubleDutyNote(row.note),
-      };
-      const b = splitDayHours(day, rule, dutyHours);
-      const attended = day.status === "present" || day.status === "partial";
-      // A Sunday off-day's hours are Sunday work: the duty hours count double,
-      // the rest is overtime — priced exactly as payroll prices it.
-      const sundayWorked = sundayPay([day], rule, dutyHours, {}, {
-        dutyHourly: dutyHours > 0 ? perDay / dutyHours : 0,
-        overtime: perOt,
-      });
-      const sundayOt = sundayWorked.hours;
-      const weekdayOt = roundMoney(b.overtime - sundayOt);
-      const offHours = roundMoney(sundayOt + b.weekend + b.holiday);
-      // A marked second duty is a second day's pay on the same date.
-      const second = dutyHours > 0 ? (secondDutyHours([day], rule, dutyHours) * perDay) / dutyHours : 0;
-      const dayPay =
-        priced && attended && !sunday && day.dayType !== "holiday"
-          ? roundMoney(perDay + second)
-          : 0;
-      const overtimePay = roundMoney(weekdayOt * perOt);
-      const offPay = priced
-        ? roundMoney(sundayWorked.amount + b.weekend * weekendRate + b.holiday * holidayRate)
-        : 0;
-      const lateDeduction =
-        priced && !person.flexible_hours
-          ? calculateLatePenalties([day], tiers, perDay, salary, dutyHours).total
-          : 0;
+      const pay = payOf(person, [toDay(row)]);
+      const dayPay = pay.fixed ? 0 : pay.dayPay;
       return {
         date,
         row,
         sunday,
         hours: Number(row.regular_hours ?? 0),
-        duty: b.regular,
-        overtime: weekdayOt,
-        offHours,
+        duty: pay.dutyHours,
+        overtime: pay.overtimeHours,
+        offHours: pay.offHours,
         lateMinutes: person.flexible_hours ? 0 : row.is_late ? (row.minutes_late ?? 0) : 0,
         dayPay,
-        overtimePay,
-        offPay,
-        lateDeduction,
-        total: roundMoney(dayPay + overtimePay + offPay - lateDeduction),
+        overtimePay: pay.overtimePay,
+        offPay: pay.offPay,
+        lateDeduction: pay.lateDeduction,
+        total: roundMoney(dayPay + pay.overtimePay + pay.offPay - pay.lateDeduction),
       };
     });
   }
 
   const people = cohort.map((person) => {
     const priced = price(person);
+    const whole = payOf(
+      person,
+      dates.flatMap((date) => {
+        const row = dayOf.get(`${person.id}|${date}`);
+        return row ? [toDay(row)] : [];
+      }),
+    );
     const sum = (pick: (d: PricedDay) => number) =>
       roundMoney(priced.reduce((t, d) => t + pick(d), 0));
     return {
       person,
       priced,
       totals: {
-        days: priced.filter((d) => d.dayPay > 0).length,
+        days: whole.paidDays,
         hours: sum((d) => d.hours),
-        duty: sum((d) => d.duty),
-        overtime: sum((d) => d.overtime),
-        offHours: sum((d) => d.offHours),
+        duty: whole.dutyHours,
+        overtime: whole.overtimeHours,
+        offHours: whole.offHours,
         lateMinutes: sum((d) => d.lateMinutes),
-        dayPay: sum((d) => d.dayPay),
-        overtimePay: sum((d) => d.overtimePay),
-        offPay: sum((d) => d.offPay),
-        lateDeduction: sum((d) => d.lateDeduction),
-        total: sum((d) => d.total),
+        dayPay: whole.dayPay,
+        overtimePay: whole.overtimePay,
+        offPay: whole.offPay,
+        lateDeduction: whole.lateDeduction,
+        total: whole.total,
       },
       item: itemOf.get(person.id) ?? null,
     };
@@ -497,10 +484,11 @@ export default async function DepthAttendanceLogPage({
           ))}
           <p className="text-xs text-muted-foreground">
             Day pay is the daily rate (monthly salary ÷ {daysInMonth} days) for each day attended,
-            Sundays and holidays excepted. Overtime is the daily rate ÷ 8 per hour, capped at four hours a
-            working day. On a Sunday or holiday the duty hours count double (a full duty is two days)
-            and the hours past duty are overtime, uncapped. Late deduction follows the active late
-            ladder.{" "}
+            Sundays and holidays excepted; with no fixed hours a short day is paid in proportion to
+            the duty, and a fixed salary appears only in the total. Overtime is the daily rate ÷ 8
+            per hour, capped at four hours a working day. On a Sunday or holiday the duty hours
+            count double (a full duty is two days) and the hours past duty are overtime, uncapped.
+            Late deduction follows the active late ladder.{" "}
             {period
               ? ""
               : "Advances, loans and net pay show when the dates are exactly a pay period that has been run."}
@@ -552,6 +540,19 @@ function PersonCard({
   periodLabel: string | null;
   statusLabels: Record<AttendanceStatus, string>;
 }) {
+  // Allowances and the like: pay that no date earns, so no row above shows it.
+  const extras = item
+    ? ((item.breakdown ?? []) as PayslipLine[]).filter(
+        (l) => l.kind === "earning" && !["OT", "SUNDAY", "WEEKEND", "HOLIDAY"].includes(l.code),
+      )
+    : [];
+  const expected =
+    totals.dayPay +
+    totals.overtimePay +
+    totals.offPay +
+    extras.reduce((sum, l) => sum + Number(l.amount), 0);
+  // Contract people have no payslip, so an item here always has a price.
+  const stale = item !== null && Math.abs(expected - Number(item.gross)) > 1;
   const head = "px-2 py-2 text-right font-semibold whitespace-nowrap";
   const cell = "px-2 py-1.5 text-right tabular-nums whitespace-nowrap";
   const deductions = item
@@ -677,6 +678,11 @@ function PersonCard({
           <span className="text-muted-foreground">
             Pay run{periodLabel ? ` · ${periodLabel}` : ""}:
           </span>
+          {extras.map((l) => (
+            <span key={`${l.code}-${l.label}`}>
+              {l.label} + Rs {money(Number(l.amount))}
+            </span>
+          ))}
           <span>
             Gross <b>Rs {money(Number(item.gross))}</b>
           </span>
@@ -691,6 +697,12 @@ function PersonCard({
           <span>
             Net <b className="text-primary">Rs {money(Number(item.net))}</b>
           </span>
+          {stale ? (
+            <span className="w-full text-amber-700 dark:text-amber-400">
+              Attendance or salary changed after this pay run was calculated. Recalculate the run to
+              bring it up to date.
+            </span>
+          ) : null}
         </div>
       ) : null}
     </Card>

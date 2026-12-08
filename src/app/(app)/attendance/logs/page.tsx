@@ -34,11 +34,10 @@ import {
   roundMoney,
   splitDayHours,
   isDoubleDutyNote,
-  secondDutyHours,
-  sundayPay,
 } from "@/lib/payroll/hours";
-import { calculateLatePenalties } from "@/lib/payroll/late";
-import { toLateTier } from "@/lib/payroll/mappers";
+import { attendancePay } from "@/lib/payroll/attendance-pay";
+import { employedDaysInMonth } from "@/lib/payroll/employment";
+import { toEmployee, toLateTier } from "@/lib/payroll/mappers";
 import {
   DEFAULT_PAY_RULE,
   type AttendanceDay,
@@ -156,6 +155,8 @@ interface Summary {
   overtime: number;
   clocked: number;
   late: number;
+  /** Days of salary behind `workingPay`: part days count as parts. */
+  paidDays: number;
   /** Pay for each part, so the screen can show them one by one. */
   workingPay: number;
   sundayDays: number;
@@ -166,14 +167,13 @@ interface Summary {
   lateAmount: number;
 }
 
-/** The parts of a person's arrangement that price their days. */
-interface PayTerms {
-  monthlySalary: number;
-  contractor: boolean;
-  flexible: boolean;
-  weekendRate: number | null;
-  holidayRate: number | null;
-}
+/** A cohort row with the pay terms the engine reads besides the ones shown. */
+type LogPerson = CohortPerson & {
+  requires_attendance: boolean;
+  flexible_hours: boolean;
+  salary_from: string | null;
+  left_on: string | null;
+};
 
 interface CohortPerson {
   id: string;
@@ -242,10 +242,11 @@ export default async function AttendanceLogPage({
     supabase
       .from("profiles")
       .select(
-        "id, full_name, employee_code, department_id, duty_hours, monthly_salary, worker_type, requires_attendance, flexible_hours, weekend_hourly_rate, holiday_hourly_rate",
+        "id, full_name, employee_code, department_id, duty_hours, monthly_salary, worker_type, requires_attendance, flexible_hours, weekend_hourly_rate, holiday_hourly_rate, pay_class, hourly_rate, ot_hourly_rate, sunday_policy, overtime_eligible, payroll_exempt, salary_from, left_on",
       )
       .eq("status", "active")
-      .order("full_name"),
+      .order("full_name")
+      .overrideTypes<LogPerson[]>(),
     canteenCardDepartmentIds(supabase),
   ]);
 
@@ -354,22 +355,10 @@ export default async function AttendanceLogPage({
     byProfile.set(row.profile_id, list);
   }
 
-  const termsOf = (p: {
-    monthly_salary: number | null;
-    worker_type: string;
-    flexible_hours?: boolean | null;
-    weekend_hourly_rate?: number | null;
-    holiday_hourly_rate?: number | null;
-  }): PayTerms => ({
-    monthlySalary: Number(p.monthly_salary ?? 0),
-    contractor: p.worker_type === "contractor",
-    flexible: Boolean(p.flexible_hours),
-    weekendRate: p.weekend_hourly_rate == null ? null : Number(p.weekend_hourly_rate),
-    holidayRate: p.holiday_hourly_rate == null ? null : Number(p.holiday_hourly_rate),
-  });
-
-  /** Turns one person's stored days into the buckets payroll would produce. */
-  function summarise(profileId: string, dutyHours: number, terms?: PayTerms): Summary {
+  /** Turns one person's stored days into the buckets and pay payroll would produce. */
+  function summarise(profileId: string): Summary {
+    const record = allPeople.find((p) => p.id === profileId);
+    const dutyHours = Number(record?.duty_hours ?? 8);
     const rows = byProfile.get(profileId) ?? [];
     const asDays: AttendanceDay[] = rows.map((row) => ({
       workDate: row.work_date,
@@ -384,48 +373,39 @@ export default async function AttendanceLogPage({
       doubleDuty: isDoubleDutyNote(row.note),
     }));
 
-    const buckets = asDays.map((d) => splitDayHours(d, rule, dutyHours));
-    const workingDays = countWorkingDays(asDays);
-    const offHours = buckets.reduce((total, b) => total + b.weekend, 0);
-    const holidayHours = buckets.reduce((total, b) => total + b.holiday, 0);
-    const allOvertime = buckets.reduce((total, b) => total + b.overtime, 0);
-
-    // A contractor is billed as a firm and a fixed salary is not earned by the
-    // day, so neither is priced here — as before.
-    const priced = terms !== undefined && !terms.contractor && dutyHours > 0;
-    const salary = terms?.monthlySalary ?? 0;
-    const perDay = priced ? dailyRate(salary, daysInMonth) : 0;
-    const perOt = priced ? overtimeRate(salary, daysInMonth) : 0;
-    // Sunday duty hours count double, the rest is overtime — as payroll prices it.
-    const sunday = sundayPay(asDays, rule, dutyHours, {}, {
-      dutyHourly: dutyHours > 0 ? perDay / dutyHours : 0,
-      overtime: perOt,
+    const employee = toEmployee((record ?? {}) as Record<string, unknown>);
+    const pay = attendancePay({
+      employee,
+      days: asDays,
+      rule,
+      tiers,
+      daysInMonth,
+      employedDays: employedDaysInMonth(
+        `${from.slice(0, 7)}-01`,
+        daysInMonth,
+        record?.salary_from,
+        record?.left_on,
+      ),
     });
-    const weekdayOvertime = roundMoney(allOvertime - sunday.hours);
-    const weekendRate = terms?.weekendRate ?? rule.weekendHourlyRate;
-    const holidayRate = terms?.holidayRate ?? rule.holidayHourlyRate;
-    const lateAmount =
-      priced && !terms.flexible
-        ? calculateLatePenalties(asDays, tiers, perDay, salary, dutyHours).total
-        : 0;
 
     return {
       rows,
       asDays,
-      buckets,
-      workingDays,
-      workingPay: roundMoney(
-        workingDays * perDay +
-          (dutyHours > 0 ? (secondDutyHours(asDays, rule, dutyHours) * perDay) / dutyHours : 0),
+      buckets: asDays.map((d) =>
+        splitDayHours(d, rule, dutyHours, {
+          overtimeEligible: employee.overtimeEligible ?? true,
+          sundayPolicy: employee.sundayPolicy ?? "off",
+        }),
       ),
-      sundayDays: sunday.days,
-      sundayHours: roundMoney(sunday.hours + offHours + holidayHours),
-      sundayPay: priced
-        ? roundMoney(sunday.amount + offHours * weekendRate + holidayHours * holidayRate)
-        : 0,
-      overtimePay: roundMoney(weekdayOvertime * perOt),
-      lateAmount,
-      overtime: weekdayOvertime,
+      workingDays: countWorkingDays(asDays),
+      paidDays: pay.paidDays,
+      workingPay: pay.dayPay,
+      sundayDays: pay.sundayDays,
+      sundayHours: pay.offHours,
+      sundayPay: pay.offPay,
+      overtimePay: pay.overtimePay,
+      lateAmount: pay.lateDeduction,
+      overtime: pay.overtimeHours,
       clocked: rows.reduce((total, r) => total + Number(r.regular_hours ?? 0), 0),
       late: rows.filter((r) => r.is_late).length,
     };
@@ -622,7 +602,7 @@ export default async function AttendanceLogPage({
         <PersonLog
           t={t}
           person={person}
-          summary={summarise(person.id, Number(person.duty_hours ?? 8), termsOf(person))}
+          summary={summarise(person.id)}
           daysInMonth={daysInMonth}
           from={from}
           to={to}
@@ -644,7 +624,7 @@ export default async function AttendanceLogPage({
         <Cohort
           t={t}
           people={cohort}
-          summarise={(p) => summarise(p.id, Number(p.duty_hours ?? 8), termsOf(p))}
+          summarise={(p) => summarise(p.id)}
           deptName={deptName}
           daysInMonth={daysInMonth}
           from={from}
@@ -1249,7 +1229,7 @@ function PersonLog({
                 one Latin run rather than four separate wraps. */}
             <p className="mt-1 text-xs text-muted-foreground">
               <Latin>
-                {summary.workingDays} × {money(perDay)} = {money(summary.workingPay)}
+                {summary.paidDays} × {money(perDay)} = {money(summary.workingPay)}
                 {summary.sundayHours > 0
                   ? ` + Sundays/off-days ${formatHours(summary.sundayHours)} h = ${money(summary.sundayPay)}`
                   : ""}

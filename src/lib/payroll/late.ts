@@ -67,6 +67,9 @@ export function calculateLatePenalties(
   >();
 
   for (const day of days) {
+    // A day off or a holiday has no start time to keep, so nobody can be late
+    // for it — a Sunday worked is paid, never docked for the hour it began.
+    if (day.dayType === "off" || day.dayType === "holiday") continue;
     const minutesLate = day.minutesLate ?? 0;
     const tier = findTier(minutesLate, tiers);
     if (!tier) continue;

@@ -106,6 +106,14 @@ describe("Sundays, overtime and lateness on their own", () => {
     expect(row.net).toBe(row.gross - row.lateAmount);
   });
 
+  it("never charges lateness on a Sunday off", () => {
+    const { row } = register([
+      day("2026-08-09", { dayType: "off", hoursWorked: 8, minutesLate: 45 }),
+    ]);
+    expect(row.lateDays).toBe(0);
+    expect(row.lateAmount).toBe(0);
+  });
+
   it("with no Sunday worked, nothing is shown for Sundays", () => {
     const { row } = register(month.slice(0, 2));
     expect(row.sundayDays).toBe(0);

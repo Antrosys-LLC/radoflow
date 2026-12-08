@@ -36,8 +36,6 @@ const DEVICE_PATHS = [
   "/api/cron",
   "/api/bot",
   "/api/export",
-  // Authenticates its own bearer token (src/lib/mcp/handler.ts).
-  "/api/mcp",
 ];
 
 /** Always reachable, so a misconfigured deployment can still be diagnosed. */

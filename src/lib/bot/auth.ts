@@ -67,40 +67,8 @@ export async function sessionForPhone(phone: string): Promise<Session | null> {
   // Two people on one number is a data problem, and guessing which one is
   // asking would hand somebody else's access over.
   if (matches.length !== 1) return null;
-  return sessionFromProfile(matches[0]!);
-}
+  const profile = matches[0]!;
 
-/**
- * The same `Session` a browser sign-in would build, for an active profile
- * named by id — what a machine-authenticated caller (the MCP endpoint) uses
- * once its token has said who it acts for.
- */
-export async function sessionForProfile(profileId: string): Promise<Session | null> {
-  const supabase = createServiceClient();
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select(
-      "id, employee_code, full_name, email, photo_url, designation, site_id, department_id, pay_class, requires_attendance, phone",
-    )
-    .eq("id", profileId)
-    .eq("status", "active")
-    .maybeSingle();
-  return profile ? sessionFromProfile(profile) : null;
-}
-
-async function sessionFromProfile(profile: {
-  id: string;
-  employee_code: string;
-  full_name: string;
-  email: string | null;
-  photo_url: string | null;
-  designation: string | null;
-  site_id: string | null;
-  department_id: string | null;
-  pay_class: "monthly" | "hourly";
-  requires_attendance: boolean;
-}): Promise<Session> {
-  const supabase = createServiceClient();
   const [{ data: roleRows }, { data: permissionRows }] = await Promise.all([
     supabase
       .from("user_roles")

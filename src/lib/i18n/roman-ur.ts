@@ -144,6 +144,7 @@ const roman: Dictionary = {
     attendance: "Haazri",
     checkInOut: "Aamad / Rawangi",
     attendanceLog: "Haazri ka Record",
+    depthAttendanceLog: "Haazri ka Mukammal Record",
     workingCalendar: "Kaam Ka Calendar",
     devices: "Biometric Machinein",
     liveFloor: "Floor, Live",

@@ -139,6 +139,7 @@ const ur: Dictionary = {
     attendance: "حاضری",
     checkInOut: "آمد / روانگی",
     attendanceLog: "حاضری کا ریکارڈ",
+    depthAttendanceLog: "حاضری کا مکمل ریکارڈ",
     workingCalendar: "کام کا کیلنڈر",
     devices: "بایومیٹرک مشینیں",
     liveFloor: "فلور، براہِ راست",

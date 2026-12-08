@@ -91,6 +91,13 @@ const WORK_MODULES: readonly NavItem[] = [
     description: "Punches, hours and what they pay",
   },
   {
+    href: "/attendance/depth",
+    labelKey: "depthAttendanceLog",
+    icon: "depthAttendanceLog",
+    requires: ["attendance.view", "attendance.view.all"],
+    description: "Every day of every person: in, out, overtime, pay and deductions",
+  },
+  {
     href: "/calendar",
     labelKey: "workingCalendar",
     icon: "calendar",

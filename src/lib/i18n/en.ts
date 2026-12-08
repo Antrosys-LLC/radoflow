@@ -30,6 +30,7 @@ const en = {
     attendance: "Attendance",
     checkInOut: "Check In / Out",
     attendanceLog: "Attendance Log",
+    depthAttendanceLog: "Depth Attendance Logs",
     workingCalendar: "Working Calendar",
     devices: "Biometric Devices",
     liveFloor: "Live Floor",

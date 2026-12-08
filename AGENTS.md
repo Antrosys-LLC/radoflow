@@ -303,6 +303,17 @@ enrol it again under the new name); a new joiner's fingers are enrolled afresh.
 - A second row with no roll and "HOUSE RENT" as its designation is the same
   person's house rent, added to their salary, not another person.
 
+## The MCP endpoint
+
+`/api/mcp` serves the assistant's read-only tools to Claude over MCP
+([MCP.md](MCP.md)). It is for leadership only, authenticated by a signed token
+made on the Settings page (no table — `src/lib/mcp/token.ts`), and every query
+runs signed in as the token's owner so RLS applies (`clientForProfile`). Never
+hand it a service-role client: `employee_directory` answers from `auth.uid()`,
+so it would see an empty factory — and bypassing RLS is the wrong fix anyway.
+A tool added to `buildAssistantTools` appears on the endpoint automatically;
+keep that list read-only.
+
 ## Downloads
 
 Every PDF and workbook closes on one sentence and nothing else — `This document

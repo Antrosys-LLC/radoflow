@@ -4,13 +4,14 @@ import { BadgeCheck, Mail, Phone } from "lucide-react";
 import { Fill } from "@/components/fill";
 import { Latin } from "@/components/latin";
 import { Avatar, Card } from "@/components/ui-kit";
-import { isCLevel } from "@/lib/auth/antrosys";
+import { canUseAssistant, isCLevel } from "@/lib/auth/antrosys";
 import { requireSession } from "@/lib/auth/session";
 import { dictionaryFor } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatPKR } from "@/lib/time";
 
 import { LanguageToggle } from "./language-toggle";
+import { McpConnect } from "./mcp-connect";
 
 export const metadata: Metadata = {
   title: { absolute: "Settings | Rado Dyeing and Textile" },
@@ -143,6 +144,9 @@ export default async function SettingsPage() {
        * that record instead of inside it, where a Save button would live.
        */}
       <LanguageToggle />
+
+      {/* Leadership only: the MCP endpoint refuses everybody else anyway. */}
+      {canUseAssistant(session) ? <McpConnect /> : null}
 
       {/*
        * Where to go when something here is wrong.

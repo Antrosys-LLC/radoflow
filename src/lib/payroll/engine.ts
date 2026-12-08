@@ -333,8 +333,8 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
       code: "SUNDAY",
       label:
         sunday.overtimeHours > 0
-          ? `Sunday work (${sunday.dutyHours} duty h at double, ${sunday.overtimeHours} h overtime)`
-          : "Sunday work (duty at double)",
+          ? `Sunday / holiday work (${sunday.dutyHours} duty h at double, ${sunday.overtimeHours} h overtime)`
+          : "Sunday / holiday work (duty at double)",
       kind: "earning",
       hours: sunday.hours,
       days: sunday.days,

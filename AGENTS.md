@@ -49,6 +49,10 @@ Rules worth knowing before editing:
   Sunday is two days — and only the hours past duty are overtime at
   `daily rate ÷ 8`, uncapped (`sundayPay` in `hours.ts`). Before this every
   Sunday hour was overtime at an eighth of the day.
+- **An official holiday is paid like a Sunday** (the office's decision,
+  2026-12-09): duty at double, the rest overtime, no base pay, no lateness
+  (`isDoubleDutyDay`). This replaced the flat holiday rate. Somebody on no
+  overtime still gets the doubled duty on a holiday.
 - **`flexible_hours` means no in or out time is enforced.** Lateness is never
   recorded for that person, whatever shift they are rostered to. Hours and
   overtime are still counted from the punches.

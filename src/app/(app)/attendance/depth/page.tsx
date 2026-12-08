@@ -297,7 +297,8 @@ export default async function DepthAttendanceLogPage({
       const sundayOt = sundayWorked.hours;
       const weekdayOt = roundMoney(b.overtime - sundayOt);
       const offHours = roundMoney(sundayOt + b.weekend + b.holiday);
-      const dayPay = priced && attended && !sunday ? roundMoney(perDay) : 0;
+      const dayPay =
+        priced && attended && !sunday && day.dayType !== "holiday" ? roundMoney(perDay) : 0;
       const overtimePay = roundMoney(weekdayOt * perOt);
       const offPay = priced
         ? roundMoney(sundayWorked.amount + b.weekend * weekendRate + b.holiday * holidayRate)
@@ -489,8 +490,8 @@ export default async function DepthAttendanceLogPage({
           ))}
           <p className="text-xs text-muted-foreground">
             Day pay is the daily rate (monthly salary ÷ {daysInMonth} days) for each day attended,
-            Sundays excepted. Overtime is the daily rate ÷ 8 per hour, capped at four hours a
-            working day. On a Sunday the duty hours count double (a full duty Sunday is two days)
+            Sundays and holidays excepted. Overtime is the daily rate ÷ 8 per hour, capped at four hours a
+            working day. On a Sunday or holiday the duty hours count double (a full duty is two days)
             and the hours past duty are overtime, uncapped. Late deduction follows the active late
             ladder.{" "}
             {period

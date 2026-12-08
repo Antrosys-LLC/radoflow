@@ -52,6 +52,15 @@ export function isSunday(workDate: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.getUTCDay() === 0;
 }
 
+/**
+ * A day whose duty hours count double: a Sunday the calendar left off, or an
+ * official holiday on any weekday (the office's decision, 2026-12-09). Neither
+ * is a working day, so neither earns base pay.
+ */
+export function isDoubleDutyDay(day: { workDate: string; dayType: string }): boolean {
+  return day.dayType === "holiday" || (isSunday(day.workDate) && day.dayType === "off");
+}
+
 /** Calendar days in the month a `YYYY-MM-DD` date falls in: 28, 29, 30 or 31. */
 export function daysInMonthOf(workDate: string): number {
   const parsed = new Date(`${workDate}T00:00:00Z`);
@@ -140,7 +149,16 @@ export function splitDayHours(
   // Sunday first, but only while the calendar has not overridden this exact
   // date — otherwise the day type would route these hours to the weekend
   // bucket and pay them at the weekend rate instead of overtime.
-  if (isSunday(day.workDate) && day.dayType === "off") {
+  if (isDoubleDutyDay(day)) {
+    /*
+     * An official holiday is paid for the duty even to somebody on no overtime:
+     * it would otherwise have been an ordinary paid day, and working it must
+     * not earn less than that. Only the hours past duty are lost.
+     */
+    if (day.dayType === "holiday" && !earnsOvertime) {
+      const duty = dutyHours && dutyHours > 0 ? dutyHours : rule.standardHoursPerDay;
+      return { ...EMPTY_BUCKETS, overtime: Math.min(worked, duty) };
+    }
     /*
      * Two arrangements pay nothing for a Sunday. Someone on no overtime at all
      * earns none here either; someone whose Sunday is "adjusted in leave" is
@@ -155,9 +173,6 @@ export function splitDayHours(
   }
 
   switch (day.dayType) {
-    case "holiday":
-      return { ...EMPTY_BUCKETS, holiday: worked };
-
     case "weekend_working":
     case "off":
       // Turning up on a day the factory was closed is paid at the weekend rate
@@ -235,9 +250,8 @@ export function excessHours(
   // whole shift, uncapped, just under a different bucket — nothing is
   // dropped there, whatever the total. Only an ordinary working day's
   // overtime has a ceiling to overflow.
-  const isDefaultSunday = isSunday(day.workDate) && day.dayType === "off";
   const isOrdinaryDay = day.dayType === "workday" || day.dayType === "special_working";
-  if (isDefaultSunday || !isOrdinaryDay) return 0;
+  if (isDoubleDutyDay(day) || !isOrdinaryDay) return 0;
 
   const earnsOvertime = terms.overtimeEligible ?? true;
   if (!earnsOvertime) return 0;
@@ -270,7 +284,7 @@ export function sundayWork(
   let hours = 0;
   let count = 0;
   for (const day of days) {
-    if (!(isSunday(day.workDate) && day.dayType === "off")) continue;
+    if (!isDoubleDutyDay(day)) continue;
     const paid = splitDayHours(day, rule, dutyHours, terms).overtime;
     if (paid > 0) {
       hours = round2(hours + paid);
@@ -306,7 +320,7 @@ export function sundayPay(
   let overtimePart = 0;
   let count = 0;
   for (const day of days) {
-    if (!(isSunday(day.workDate) && day.dayType === "off")) continue;
+    if (!isDoubleDutyDay(day)) continue;
     const worked = splitDayHours(day, rule, dutyHours, terms).overtime;
     if (worked <= 0) continue;
     const onDuty = Math.min(worked, duty);
@@ -356,7 +370,7 @@ export function accumulateHours(
  */
 export function countWorkingDays(days: readonly AttendanceDay[]): number {
   return days.reduce((total, day) => {
-    if (isSunday(day.workDate)) return total;
+    if (isSunday(day.workDate) || day.dayType === "holiday") return total;
     const attended = day.status === "present" || day.status === "partial";
     return attended ? total + 1 : total;
   }, 0);
@@ -379,7 +393,7 @@ export function creditedDays(
   const duty = dutyHours > 0 ? dutyHours : rule.standardHoursPerDay;
   return round2(
     days.reduce((total, day) => {
-      if (isSunday(day.workDate)) return total;
+      if (isSunday(day.workDate) || day.dayType === "holiday") return total;
       if (day.status !== "present" && day.status !== "partial") return total;
       return total + Math.min(1, workedHoursOf(day, rule) / duty);
     }, 0),

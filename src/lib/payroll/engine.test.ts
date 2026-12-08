@@ -223,12 +223,21 @@ describe("hour bucketing", () => {
     expect(buckets).toEqual({ regular: 0, overtime: 0, weekend: 8, holiday: 0 });
   });
 
-  it("pays a Sunday overridden to a declared holiday at the holiday rate", () => {
+  it("pays a declared holiday like a Sunday, whatever weekday it falls on", () => {
+    for (const workDate of ["2026-08-02", "2026-08-14"]) {
+      const buckets = splitDayHours(day({ workDate, dayType: "holiday", hoursWorked: 8 }), rule);
+      expect(buckets).toEqual({ regular: 0, overtime: 8, weekend: 0, holiday: 0 });
+    }
+  });
+
+  it("still pays the duty on a holiday to somebody on no overtime", () => {
     const buckets = splitDayHours(
-      day({ workDate: "2026-08-02", dayType: "holiday", hoursWorked: 8 }),
+      day({ workDate: "2026-08-14", dayType: "holiday", hoursWorked: 12 }),
       rule,
+      8,
+      { overtimeEligible: false },
     );
-    expect(buckets).toEqual({ regular: 0, overtime: 0, weekend: 0, holiday: 8 });
+    expect(buckets.overtime).toBe(8);
   });
 
   it("does not cap a Sunday, where every hour is overtime", () => {
@@ -997,9 +1006,9 @@ describe("run totals", () => {
     const buckets = accumulateHours(days, rule);
 
     expect(buckets.regular).toBe(16);
-    expect(buckets.overtime).toBe(1);
+    expect(buckets.overtime).toBe(5); // 1 weekday + the 4 holiday hours
     expect(buckets.weekend).toBe(6);
-    expect(buckets.holiday).toBe(4);
+    expect(buckets.holiday).toBe(0);
   });
 });
 

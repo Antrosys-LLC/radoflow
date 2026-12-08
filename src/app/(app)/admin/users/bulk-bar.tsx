@@ -74,7 +74,7 @@ export function BulkBar({
   }
 
   return (
-    <div className="sticky bottom-3 z-30 mt-3 rounded-3xl border border-border bg-card p-3 shadow-[0_18px_40px_rgb(0_0_0/0.18)]">
+    <div className="sticky bottom-[88px] z-30 lg:bottom-[calc(var(--ribbon-h,0px)+0.75rem)] mt-3 rounded-3xl border border-border bg-card p-3 shadow-[0_18px_40px_rgb(0_0_0/0.18)]">
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-2 rounded-2xl bg-primary-soft px-3 py-2 text-xs font-bold text-primary">
           <CheckSquare className="size-4" aria-hidden />

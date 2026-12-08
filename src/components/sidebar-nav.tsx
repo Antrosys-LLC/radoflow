@@ -3,11 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 
-import { useDictionary } from "@/components/language-provider";
+import { useDictionary, useLanguage } from "@/components/language-provider";
 import { Latin } from "@/components/latin";
 import { NavIcon } from "@/components/nav-icons";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { directionFor } from "@/lib/i18n";
+import { rememberSidebar } from "@/lib/sidebar";
 import { cn } from "@/lib/utils";
 import type { NavSection } from "@/lib/navigation";
 
@@ -34,48 +37,162 @@ function PendingBadge({ count }: { count: number }) {
   );
 }
 
+/**
+ * The label of an icon-only control, on hover or keyboard focus.
+ *
+ * Drawn through a portal: the list scrolls, which would clip anything
+ * positioned inside it, and a native `title` takes a second to appear. It
+ * opens towards the page, which in Urdu is the left.
+ */
+function SideHint({ label, children }: { label: string; children: React.ReactElement }) {
+  const side = directionFor(useLanguage()) === "rtl" ? "left" : "right";
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side={side} sideOffset={10} className="font-semibold">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function SidebarNav({
   sections,
   pendingApprovals = 0,
+  collapsed = false,
 }: {
   sections: NavSection[];
   pendingApprovals?: number;
+  /** Icons only, with each label as a hint. */
+  collapsed?: boolean;
 }) {
   const pathname = usePathname();
   const t = useDictionary();
 
   return (
-    <nav className="flex flex-col gap-5">
-      {sections.map((section) => (
+    <nav className={cn("flex flex-col", collapsed ? "gap-2" : "gap-5")}>
+      {sections.map((section, index) => (
         <div key={section.titleKey}>
-          <p className="px-4 pb-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
-            {t.nav[section.titleKey]}
-          </p>
+          {collapsed ? (
+            // A rule stands in for the heading there is no room to read.
+            index > 0 ? (
+              <div className="mx-2 mb-2 border-t border-border" />
+            ) : null
+          ) : (
+            <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+              {t.nav[section.titleKey]}
+            </p>
+          )}
           <div className="flex flex-col gap-1">
             {section.items.map((item) => {
               const active = isActive(pathname, item.href);
-              return (
+              const label = t.nav[item.labelKey];
+              const pending = item.href === "/approvals" ? pendingApprovals : 0;
+              const link = (
                 <Link
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition-all duration-300 ease-in-out",
+                    "relative flex items-center gap-3 rounded-xl py-2.5 text-sm font-semibold transition-colors",
+                    collapsed ? "justify-center" : "px-3",
                     active
-                      ? "bg-primary text-primary-foreground shadow-[0_12px_30px_rgb(239_86_25/0.28)]"
+                      ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                   )}
                 >
                   <NavIcon name={item.icon} className="size-5 shrink-0" />
-                  {t.nav[item.labelKey]}
-                  {item.href === "/approvals" ? <PendingBadge count={pendingApprovals} /> : null}
+                  {/* Hidden from the eye when collapsed, still the link's name. */}
+                  <span className={collapsed ? "sr-only" : "min-w-0"}>{label}</span>
+                  {collapsed && pending > 0 ? (
+                    <span className="absolute end-0.5 top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold tabular-nums text-white">
+                      <Latin>{pending}</Latin>
+                    </span>
+                  ) : (
+                    <PendingBadge count={pending} />
+                  )}
                 </Link>
+              );
+
+              return collapsed ? (
+                <SideHint key={item.href} label={label}>
+                  {link}
+                </SideHint>
+              ) : (
+                link
               );
             })}
           </div>
         </div>
       ))}
     </nav>
+  );
+}
+
+/**
+ * The desktop sidebar: against the edge of the screen, from the top bar down,
+ * and folded to icons when the person wants the width for a table.
+ *
+ * It lives in the layout, so the choice holds across pages by itself; the
+ * cookie is for the next full load.
+ */
+export function AppSidebar({
+  sections,
+  pendingApprovals = 0,
+  initialCollapsed,
+}: {
+  sections: NavSection[];
+  pendingApprovals?: number;
+  initialCollapsed: boolean;
+}) {
+  const t = useDictionary();
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const toggleLabel = collapsed ? t.common.openMenu : t.common.closeMenu;
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
+
+  function toggle() {
+    setCollapsed(!collapsed);
+    rememberSidebar(!collapsed);
+  }
+
+  const button = (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-expanded={!collapsed}
+      aria-label={toggleLabel}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-xl py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground",
+        collapsed ? "justify-center" : "px-3",
+      )}
+    >
+      <ToggleIcon className="rtl-flip size-5 shrink-0" aria-hidden />
+      {collapsed ? null : <span>{toggleLabel}</span>}
+    </button>
+  );
+
+  return (
+    <TooltipProvider delayDuration={100}>
+      <aside
+        className={cn(
+          "sticky top-(--header-h) z-20 hidden h-[calc(100dvh-var(--header-h)-var(--ribbon-h))] shrink-0 flex-col self-start border-e border-border bg-card transition-[width] duration-200 lg:flex",
+          collapsed ? "w-[4.5rem]" : "w-64",
+        )}
+      >
+        {/* Above the list rather than under it, so it never scrolls away. */}
+        <div className="border-b border-border p-2">
+          {collapsed ? <SideHint label={toggleLabel}>{button}</SideHint> : button}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain p-2 pt-3 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]">
+          <SidebarNav
+            sections={sections}
+            pendingApprovals={pendingApprovals}
+            collapsed={collapsed}
+          />
+        </div>
+      </aside>
+    </TooltipProvider>
   );
 }
 
@@ -100,7 +217,8 @@ export function MobileNav({
   const all = sections.flatMap((s) => s.items);
   const primary = all.length > 5 ? all.slice(0, 4) : all;
   const hasMore = all.length > 5;
-  const moreActive = hasMore && !primary.some((item) => isActive(pathname, item.href)) && pathname !== "/";
+  const moreActive =
+    hasMore && !primary.some((item) => isActive(pathname, item.href)) && pathname !== "/";
 
   useEffect(() => {
     if (!open) return;

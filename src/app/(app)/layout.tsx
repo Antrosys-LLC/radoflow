@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { requireSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { canUseAssistant } from "@/lib/auth/antrosys";
+import { isSidebarCollapsed, SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { resolveThemeChoice, THEME_COOKIE } from "@/lib/theme";
 
 /**
@@ -43,6 +44,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   ]);
   const pendingApprovals = pending.count;
   const theme = resolveThemeChoice(store.get(THEME_COOKIE)?.value);
+  const sidebarCollapsed = isSidebarCollapsed(store.get(SIDEBAR_COOKIE)?.value);
 
   /*
    * The provider is seeded here rather than in the root layout because this is
@@ -53,7 +55,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   return (
     <LanguageProvider language={session.profile.language}>
       <CapabilitiesProvider value={{ assistant: canUseAssistant(session) }}>
-        <AppShell session={session} theme={theme} pendingApprovals={pendingApprovals ?? 0}>
+        <AppShell
+          session={session}
+          theme={theme}
+          sidebarCollapsed={sidebarCollapsed}
+          pendingApprovals={pendingApprovals ?? 0}
+        >
           {children}
         </AppShell>
       </CapabilitiesProvider>

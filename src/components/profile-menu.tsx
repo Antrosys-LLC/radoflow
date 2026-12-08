@@ -51,7 +51,7 @@ export function ProfileMenu({ session }: { session: Session }) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex items-center gap-2 rounded-2xl bg-charcoal py-2 ps-2 pe-3 text-charcoal-foreground transition-all duration-300 ease-in-out hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary"
+        className="flex items-center gap-2 rounded-2xl bg-charcoal py-2 ps-2 pe-2 text-charcoal-foreground transition-all duration-300 ease-in-out hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary sm:pe-3"
       >
         <span className="flex size-8 items-center justify-center rounded-xl bg-primary text-xs font-bold text-primary-foreground">
           <Latin>{initials}</Latin>
@@ -62,7 +62,9 @@ export function ProfileMenu({ session }: { session: Session }) {
           </span>
           <span className="block text-[10px] opacity-70">{roleLabel}</span>
         </span>
-        <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+        <ChevronDown
+          className={cn("hidden size-4 transition-transform sm:block", open && "rotate-180")}
+        />
       </button>
 
       {open ? (

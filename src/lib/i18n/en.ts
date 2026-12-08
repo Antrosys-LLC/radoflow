@@ -98,6 +98,8 @@ const en = {
     site: "Factory",
     show: "Show",
     close: "Close",
+    openMenu: "Open menu",
+    closeMenu: "Close menu",
     more: "More",
     nobodyMatches: "Nobody matches these filters.",
     // Moved here from `profile` by the check in/out register, the second

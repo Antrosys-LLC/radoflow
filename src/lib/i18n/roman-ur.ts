@@ -192,6 +192,8 @@ const roman: Dictionary = {
     site: "Factory",
     show: "Dikhayein",
     close: "Band karein",
+    openMenu: "Menu kholein",
+    closeMenu: "Menu band karein",
     more: "Mazeed",
     nobodyMatches: "Is talash mein koi nahi mila.",
     status: "Halat",

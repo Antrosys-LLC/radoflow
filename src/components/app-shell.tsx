@@ -8,13 +8,14 @@ import { LanguageSwitch } from "@/components/language-switch";
 import { Latin } from "@/components/latin";
 import { ClockAndDate } from "@/components/clock-and-date";
 import { ProfileMenu } from "@/components/profile-menu";
-import { SidebarNav, MobileNav } from "@/components/sidebar-nav";
+import { AppSidebar, MobileNav } from "@/components/sidebar-nav";
 import { ThemeSwitch } from "@/components/theme-switch";
 import { canUseAssistant } from "@/lib/auth/antrosys";
 import { dictionaryFor } from "@/lib/i18n";
 import { navigationFor } from "@/lib/navigation";
 import type { Session } from "@/lib/auth/session";
 import type { ThemeChoice } from "@/lib/theme";
+import { cn } from "@/lib/utils";
 
 /**
  * The signed-in application frame.
@@ -26,12 +27,15 @@ import type { ThemeChoice } from "@/lib/theme";
 export function AppShell({
   session,
   theme,
+  sidebarCollapsed,
   pendingApprovals,
   children,
 }: {
   session: Session;
   /** The stored theme choice, so the switch opens on the right option. */
   theme: ThemeChoice;
+  /** Whether this device left the desktop sidebar folded to icons. */
+  sidebarCollapsed: boolean;
   /** Requests waiting on this person, for the badge on the menu entry. */
   pendingApprovals: number;
   children: React.ReactNode;
@@ -44,17 +48,28 @@ export function AppShell({
   const showAssistant = canUseAssistant(session);
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-30 px-3 pt-3 sm:px-5 sm:pt-5">
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-3 rounded-3xl border border-border bg-card p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_8px_24px_rgb(0_0_0/0.05)]">
+    /*
+     * Two measurements the whole frame hangs off: the height of the top bar,
+     * and of the Antrosys strip where it is pinned (desktop only). The sidebar,
+     * the page's bottom padding and any bar a page pins to the bottom read
+     * them, so nothing ends up underneath either.
+     */
+    <div
+      className={cn(
+        "min-h-screen bg-background [--header-h:4rem] [--ribbon-h:0px]",
+        showRibbon && "lg:[--ribbon-h:1.75rem]",
+      )}
+    >
+      <header className="sticky top-0 z-30 flex h-(--header-h) items-center border-b border-border bg-card px-3 lg:px-4">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:gap-3">
           {/* The mark and the name link home; the vendor's name links to the
               vendor. Nested anchors are invalid, so the two are siblings
               rather than one wrapping the other. */}
-          <div className="flex items-center gap-3 ps-1 pe-2">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <Link href="/" aria-label="Rado Dyeing &amp; Textile" className="shrink-0">
               {/* No plate behind it: the mark carries its own transparency,
                   and a white tile on a cream header reads as a sticker. */}
-              <span className="flex size-11 items-center justify-center">
+              <span className="flex size-9 items-center justify-center sm:size-10">
                 {/* A plain img: a fixed 9 KB mark with a declared box, so there
                     is no layout shift for next/image to prevent. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -62,17 +77,20 @@ export function AppShell({
                   src="/rado-logo.png"
                   alt=""
                   aria-hidden
-                  width={44}
-                  height={44}
+                  width={40}
+                  height={40}
                   className="size-full object-contain"
                 />
               </span>
             </Link>
-            <div className="leading-tight">
-              <Link href="/" className="text-sm font-bold tracking-tight text-foreground">
+            <div className="min-w-0 leading-tight">
+              <Link
+                href="/"
+                className="block truncate text-sm font-bold tracking-tight text-foreground"
+              >
                 <Latin>Rado Dyeing &amp; Textile</Latin>
               </Link>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="truncate text-[11px] text-muted-foreground">
                 <Fill
                   template={t.common.engineeredBy}
                   values={{
@@ -92,7 +110,7 @@ export function AppShell({
             </div>
           </div>
 
-          <div className="ms-auto flex items-center gap-3">
+          <div className="ms-auto flex shrink-0 items-center gap-2 sm:gap-3">
             {/* How staff can identify themselves at a terminal. The model name
                 meant nothing to anyone on the floor; the four methods do. */}
             <span
@@ -113,12 +131,25 @@ export function AppShell({
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-[1500px] gap-5 px-3 py-5 sm:px-5">
-        <aside className="sticky top-28 hidden max-h-[calc(100vh-8rem)] w-64 shrink-0 overflow-y-auto overscroll-contain rounded-3xl border border-border bg-card p-3 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_8px_24px_rgb(0_0_0/0.05)] lg:block">
-          <SidebarNav sections={sections} pendingApprovals={pendingApprovals} />
-        </aside>
+      <div className="flex">
+        <AppSidebar
+          sections={sections}
+          pendingApprovals={pendingApprovals}
+          initialCollapsed={sidebarCollapsed}
+        />
 
-        <main className={`min-w-0 flex-1 pb-24 ${showRibbon ? "lg:pb-10" : "lg:pb-0"}`}>
+        {/* On a phone the strip is in the flow and carries its own clearance
+            above the bottom bar; without it the page has to clear that bar. On
+            a laptop the page clears the pinned strip and the Ask button. */}
+        <main
+          className={cn(
+            "min-w-0 flex-1 px-3 pt-4 sm:px-5 lg:px-6 lg:pt-6",
+            showRibbon ? "pb-5" : "pb-24",
+            showAssistant
+              ? "lg:pb-[calc(var(--ribbon-h)+5rem)]"
+              : "lg:pb-[calc(var(--ribbon-h)+1.5rem)]",
+          )}
+        >
           {children}
         </main>
       </div>

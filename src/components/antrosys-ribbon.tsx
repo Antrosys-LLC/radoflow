@@ -33,8 +33,11 @@ export function AntrosysRibbon() {
        * still there and simply cannot be pressed. The bottom margin is the
        * height of that nav, so the strip can be scrolled to above it.
        */
-      className="w-full border-t border-charcoal/20 bg-charcoal text-charcoal-foreground mb-[76px] lg:mb-0 lg:fixed lg:inset-x-0 lg:bottom-0 lg:z-40"
+      className="w-full border-t border-charcoal/20 bg-charcoal text-charcoal-foreground mb-[76px] lg:mb-0 lg:flex lg:h-(--ribbon-h) lg:items-center lg:justify-center lg:fixed lg:inset-x-0 lg:bottom-0 lg:z-40"
       aria-label="Antrosys contact"
+      // English and a phone number in every language: mirrored, the number
+      // reads backwards.
+      dir="ltr"
     >
       {/*
         Two rows on a phone, one on a laptop. The strip sits above the mobile
@@ -42,7 +45,7 @@ export function AntrosysRibbon() {
         hence the labels collapsing to icons rather than the text wrapping to a
         third line.
       */}
-      <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-1.5 text-center text-[11px] leading-tight sm:gap-x-5 sm:py-1">
+      <div className="mx-auto flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-1.5 text-center text-[11px] leading-tight sm:gap-x-5 sm:py-1">
         <a
           href="https://www.antrosys.com"
           target="_blank"

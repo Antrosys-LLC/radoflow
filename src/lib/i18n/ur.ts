@@ -187,6 +187,8 @@ const ur: Dictionary = {
     site: "فیکٹری",
     show: "دکھائیں",
     close: "بند کریں",
+    openMenu: "مینو کھولیں",
+    closeMenu: "مینو بند کریں",
     more: "مزید",
     nobodyMatches: "اِس تلاش میں کوئی نہیں ملا۔",
     status: "حالت",

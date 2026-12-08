@@ -99,7 +99,7 @@ export function LanguageSwitch() {
         title={t.profile.language}
         className="flex items-center gap-1.5 rounded-2xl bg-secondary px-3 py-2 text-xs font-bold text-foreground transition-all hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
       >
-        <Languages className="size-4 text-muted-foreground" aria-hidden />
+        <Languages className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
         <span lang={selected === "en" ? "en" : selected === "ur" ? "ur" : "ur-Latn"}>
           {SHORT[selected]}
         </span>

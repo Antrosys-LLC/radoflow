@@ -348,7 +348,14 @@ export async function canteenDocument(
     });
     if (stray.length > 0) {
       const a = stray.reduce((t, meal) => t + strayPrice(meal.date), 0);
-      rows.push(["", `NOT IN RADOFLOW  ·  ${stray.length} IDs`, "", stray.length, Math.round(a / stray.length), Math.round(a)]);
+      rows.push([
+        "",
+        `NOT IN RADOFLOW  ·  ${stray.length} IDs`,
+        "",
+        stray.length,
+        Math.round(a / stray.length),
+        Math.round(a),
+      ]);
     }
 
     return {
@@ -377,7 +384,10 @@ export async function canteenDocument(
           { label: "Meals served", value: summary.total.meals.toLocaleString("en-PK") },
           { label: "Total cost", value: rs(summary.total.amount) },
           { label: "Average per meal", value: rs(rateOf(summary.total)) },
-          { label: "People fed", value: (summary.byPerson.length + stray.length).toLocaleString("en-PK") },
+          {
+            label: "People fed",
+            value: (summary.byPerson.length + stray.length).toLocaleString("en-PK"),
+          },
         ],
       }),
       name: `canteen-${from === to ? from : `${from}-to-${to}`}${onePerson ? "-person" : scoped ? "-dept" : ""}.pdf`,
@@ -414,9 +424,18 @@ export async function canteenDocument(
   }
 
   if (stray.length > 0) {
-    personRows.push({ group: `NOT IN RADOFLOW  ·  ${stray.length} meals counted, add them as people` });
+    personRows.push({
+      group: `NOT IN RADOFLOW  ·  ${stray.length} meals counted, add them as people`,
+    });
     stray.forEach((meal, index) =>
-      personRows.push([index + 1, `ID ${meal.deviceUserId} (${meal.date})`, `ID ${meal.deviceUserId}`, 1, strayPrice(meal.date), strayPrice(meal.date)]),
+      personRows.push([
+        index + 1,
+        `ID ${meal.deviceUserId} (${meal.date})`,
+        `ID ${meal.deviceUserId}`,
+        1,
+        strayPrice(meal.date),
+        strayPrice(meal.date),
+      ]),
     );
   }
 
@@ -472,23 +491,25 @@ export async function canteenDocument(
           { header: "AVG RATE (Rs)", width: 14, format: "money" },
           { header: "AMOUNT (Rs)", width: 15, format: "money" },
         ],
-        rows: departments.map(([department, list]) => {
-          const m = list.reduce((t, r) => t + r.meals, 0);
-          const a = list.reduce((t, r) => t + r.amount, 0);
-          return [department, list.length, m, rateOf({ meals: m, amount: a }), a];
-        }).concat(
-          stray.length > 0
-            ? [
-                [
-                  "NOT IN RADOFLOW",
-                  stray.length,
-                  stray.length,
-                  stray.reduce((t, meal) => t + strayPrice(meal.date), 0) / stray.length,
-                  stray.reduce((t, meal) => t + strayPrice(meal.date), 0),
-                ],
-              ]
-            : [],
-        ),
+        rows: departments
+          .map(([department, list]) => {
+            const m = list.reduce((t, r) => t + r.meals, 0);
+            const a = list.reduce((t, r) => t + r.amount, 0);
+            return [department, list.length, m, rateOf({ meals: m, amount: a }), a];
+          })
+          .concat(
+            stray.length > 0
+              ? [
+                  [
+                    "NOT IN RADOFLOW",
+                    stray.length,
+                    stray.length,
+                    stray.reduce((t, meal) => t + strayPrice(meal.date), 0) / stray.length,
+                    stray.reduce((t, meal) => t + strayPrice(meal.date), 0),
+                  ],
+                ]
+              : [],
+          ),
         totals: [
           "TOTAL",
           summary.byPerson.length + stray.length,
@@ -512,21 +533,21 @@ export async function canteenDocument(
         ],
         rows: [
           ...claims.map((claim) => {
-          const who = people.get(claim.profile_id);
-          const stamped =
-            claim.price_pkr === null || claim.price_pkr === undefined
-              ? null
-              : Number(claim.price_pkr);
-          return [
-            claim.served_on,
-            (claim.meal_window_id && windowName.get(claim.meal_window_id)) || "",
-            foodOf(claim.served_on),
-            who?.full_name ?? "",
-            who?.employee_code ?? "",
-            departmentOf(claim.profile_id),
-            stamped ?? price ?? null,
-          ];
-        }),
+            const who = people.get(claim.profile_id);
+            const stamped =
+              claim.price_pkr === null || claim.price_pkr === undefined
+                ? null
+                : Number(claim.price_pkr);
+            return [
+              claim.served_on,
+              (claim.meal_window_id && windowName.get(claim.meal_window_id)) || "",
+              foodOf(claim.served_on),
+              who?.full_name ?? "",
+              who?.employee_code ?? "",
+              departmentOf(claim.profile_id),
+              stamped ?? price ?? null,
+            ];
+          }),
           ...(stray.length > 0
             ? [
                 { group: "NOT IN RADOFLOW  ·  counted, add them as people" },
@@ -646,7 +667,11 @@ export async function canteenInvoiceDocument(
     byDepartment.set(key, entry);
   }
   if (stray.length > 0) {
-    byDepartment.set("NOT IN RADOFLOW", { meals: stray.length, amount: strayAmount, people: stray.length });
+    byDepartment.set("NOT IN RADOFLOW", {
+      meals: stray.length,
+      amount: strayAmount,
+      people: stray.length,
+    });
   }
   const departments = [...byDepartment].sort(([a], [b]) => a.localeCompare(b));
 
@@ -741,7 +766,12 @@ export async function canteenInvoiceDocument(
           { header: "AMOUNT (Rs)", width: 15, format: "money" },
         ],
         rows: departments.map(([name, entry]) => [name, entry.people, entry.meals, entry.amount]),
-        totals: ["TOTAL", summary.byPerson.length + stray.length, summary.total.meals, summary.total.amount],
+        totals: [
+          "TOTAL",
+          summary.byPerson.length + stray.length,
+          summary.total.meals,
+          summary.total.amount,
+        ],
       },
     ]),
     name: `canteen-invoice-${daily ? from : `${from}-to-${to}`}.xlsx`,

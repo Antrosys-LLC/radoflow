@@ -6,8 +6,8 @@ import type { PayslipLine } from "./types";
  *
  * The factory's salary sheet is laid out one way and has been for years:
  *
- *   SR · NAME · DESIGNATION · S RATE · WD DAYS · WD AMOUNT · SUN DAYS · SUN HRS ·
- *   SUN AMOUNT · OT HRS · OT AMOUNT · G SALARY · LATE DAYS · LATE DED. ·
+ *   SR · NAME · DESIGNATION · S RATE · WD DAYS · WD AMT · SUN DAYS · SUN HRS · HRS x2 · SUN x1 ·
+ *   SUN x2 · OT HRS · OT AMT · G SALARY · LATE DAYS · LATE DED. ·
  *   ADVANCE · ADVANCE · LOAN DED. · SUITE DED. · NET PAY
  *
  * and it is printed a department at a time, each closed with its own totals.
@@ -15,11 +15,11 @@ import type { PayslipLine } from "./types";
  * the sheet the accounts office already checks line by line.
  *
  * - S RATE is the monthly salary the daily rate was taken from.
- * - WD DAYS and WD AMOUNT are the working days and the salary they earned.
- * - SUN DAYS, SUN HRS and SUN AMOUNT are Sundays, off-days and holidays worked
+ * - WD DAYS and WD AMT are the working days and the salary they earned.
+ * - SUN DAYS, SUN HRS, HRS x2, SUN x1 and SUN x2 are Sundays, off-days and holidays worked
  *   and what they paid — kept apart from weekday overtime so each can be
  *   checked on its own.
- * - OT HRS and OT AMOUNT are weekday overtime only.
+ * - OT HRS and OT AMT are weekday overtime only.
  * - G SALARY is gross pay, allowances included.
  * - LATE DAYS and LATE DED. are the days arrived late and what was taken for them.
  * - Anything else withheld that the sheet has no column for — tax, a one-off
@@ -63,6 +63,10 @@ export interface RegisterRow {
   /** Sundays, off-days and holidays worked. */
   sundayDays: number;
   sundayHours: number;
+  /** The same hours with the duty doubled: what is paid for. */
+  sundayPaidHours: number;
+  /** The duty at the normal rate, before doubling. */
+  sundayNormal: number;
   sundayAmount: number;
   /** Weekday overtime only. */
   hours: number;
@@ -120,12 +124,22 @@ const SUNDAY_CODES = new Set(["SUNDAY", "WEEKEND", "HOLIDAY"]);
 
 /** Sundays, off-days and holidays worked, and lateness, read off the payslip lines. */
 function premiumsOf(lines: readonly PayslipLine[]) {
-  const total = { sundayDays: 0, sundayHours: 0, sundayAmount: 0, lateDays: 0, lateAmount: 0 };
+  const total = {
+    sundayDays: 0,
+    sundayHours: 0,
+    sundayPaidHours: 0,
+    sundayNormal: 0,
+    sundayAmount: 0,
+    lateDays: 0,
+    lateAmount: 0,
+  };
   for (const line of lines) {
     if (SUNDAY_CODES.has(line.code)) {
       total.sundayDays += line.days ?? 0;
       total.sundayHours += line.hours ?? 0;
       total.sundayAmount += line.amount;
+      total.sundayPaidHours += (line.hours ?? 0) + (line.sunday?.dutyHours ?? 0);
+      total.sundayNormal += line.sunday?.normalAmount ?? 0;
     } else if (line.code.startsWith("LATE") && line.kind === "deduction") {
       total.lateDays += line.days ?? 0;
       total.lateAmount += line.amount;
@@ -151,6 +165,8 @@ export function toRegisterRow(item: RegisterItem): RegisterRow {
     dayAmount: round2(item.basePay),
     sundayDays: premium.sundayDays,
     sundayHours: round2(premium.sundayHours),
+    sundayPaidHours: round2(premium.sundayPaidHours),
+    sundayNormal: round2(premium.sundayNormal),
     sundayAmount: round2(premium.sundayAmount),
     // `overtimeHours`/`overtimePay` arrive as overtime + Sundays + off-days.
     hours: Math.max(0, round2(item.overtimeHours - premium.sundayHours)),
@@ -180,12 +196,14 @@ export interface RegisterColumn {
 export const REGISTER_COLUMNS: readonly RegisterColumn[] = [
   { key: "sRate", header: "S RATE", kind: "money" },
   { key: "days", header: "WD DAYS", kind: "count" },
-  { key: "dayAmount", header: "WD AMOUNT", kind: "money" },
+  { key: "dayAmount", header: "WD AMT", kind: "money" },
   { key: "sundayDays", header: "SUN DAYS", kind: "count" },
   { key: "sundayHours", header: "SUN HRS", kind: "count" },
-  { key: "sundayAmount", header: "SUN AMOUNT", kind: "money" },
+  { key: "sundayPaidHours", header: "HRS x2", kind: "count" },
+  { key: "sundayNormal", header: "SUN x1", kind: "money" },
+  { key: "sundayAmount", header: "SUN x2", kind: "money" },
   { key: "hours", header: "OT HRS", kind: "count" },
-  { key: "hourAmount", header: "OT AMOUNT", kind: "money" },
+  { key: "hourAmount", header: "OT AMT", kind: "money" },
   { key: "gross", header: "G SALARY", kind: "money" },
   { key: "lateDays", header: "LATE DAYS", kind: "count" },
   { key: "lateAmount", header: "LATE DED.", kind: "money" },
@@ -208,6 +226,8 @@ const NUMERIC: (keyof RegisterTotals)[] = [
   "dayAmount",
   "sundayDays",
   "sundayHours",
+  "sundayPaidHours",
+  "sundayNormal",
   "sundayAmount",
   "hours",
   "hourAmount",

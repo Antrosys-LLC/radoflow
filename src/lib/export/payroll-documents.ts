@@ -144,11 +144,11 @@ export function registerPdf(groups: readonly RegisterGroup[], meta: RegisterMeta
       : i === 1
         ? 40
         : i === 2
-          ? 90
+          ? 112
           : i === 3
             ? 62
             : figures[i - IDENTITY_COLUMNS]?.kind === "count"
-              ? 30
+              ? 40
               : 46;
 
   const columns: Column[] = headers(withOther).map((header, i) => ({
@@ -204,7 +204,7 @@ export function registerPdf(groups: readonly RegisterGroup[], meta: RegisterMeta
         : undefined,
     footer:
       meta.footer ??
-      "WD AMOUNT = S Rate / days in month x working days.  SUN = Sundays, off-days and holidays worked.  OT AMOUNT = S Rate / (days in month x 8) x weekday overtime hours.  LATE DED. = deducted for late arrival.",
+      "WD AMT = S Rate / days in month x working days.  SUN = Sundays, off-days and holidays worked: SUN x2 = SUN x1 (normal pay) x 2, plus overtime past duty.  OT AMT = S Rate / (days in month x 8) x weekday overtime hours.  LATE DED. = deducted for late arrival.",
   });
 }
 
@@ -264,18 +264,16 @@ export function registerWorkbook(groups: readonly RegisterGroup[], meta: Registe
             name: "Joined & left",
             title: `${meta.title} — people who joined or left this period`,
             subtitle: meta.subtitle,
-            columns: moverHeaders(withOther).map(
-              (header, i): SheetColumn => ({
-                header,
-                width: i === 1 || i === 2 ? 26 : i < MOVER_LEAD ? 14 : 13,
-                format:
-                  i < MOVER_LEAD
-                    ? "text"
-                    : registerColumns(withOther)[i - MOVER_LEAD]?.kind === "count"
-                      ? "hours"
-                      : "money",
-              }),
-            ),
+            columns: moverHeaders(withOther).map((header, i): SheetColumn => ({
+              header,
+              width: i === 1 || i === 2 ? 26 : i < MOVER_LEAD ? 14 : 13,
+              format:
+                i < MOVER_LEAD
+                  ? "text"
+                  : registerColumns(withOther)[i - MOVER_LEAD]?.kind === "count"
+                    ? "hours"
+                    : "money",
+            })),
             rows: moving.map((row): SheetRow => moverCells(row, withOther)),
           },
         ]

@@ -26,9 +26,18 @@ export interface AttendancePay {
   overtimeHours: number;
   offHours: number;
   sundayDays: number;
+  /** The doubled part of the Sunday line, as the payslip carries it. */
+  sunday: {
+    dutyHours: number;
+    overtimeHours: number;
+    normalAmount: number;
+    overtimeAmount: number;
+  };
   /** A fixed salary is paid for the period, so no single date carries it. */
   fixed: boolean;
 }
+
+const NO_SUNDAY = { dutyHours: 0, overtimeHours: 0, normalAmount: 0, overtimeAmount: 0 };
 
 export function attendancePay(input: {
   employee: Employee;
@@ -64,6 +73,7 @@ export function attendancePay(input: {
       lateDeduction: 0,
       total: 0,
       paidDays: 0,
+      sunday: NO_SUNDAY,
     };
   }
 
@@ -87,6 +97,7 @@ export function attendancePay(input: {
     offPay,
     lateDeduction: result.latePenalty,
     total: roundMoney(Math.max(0, dayPay + overtimePay + offPay - result.latePenalty)),
+    sunday: result.lines.find((l) => l.code === "SUNDAY")?.sunday ?? NO_SUNDAY,
     paidDays: result.dailyRate > 0 ? round2(dayPay / result.dailyRate) : 0,
   };
 }

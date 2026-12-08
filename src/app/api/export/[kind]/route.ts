@@ -15,7 +15,13 @@ import { buildWorkbook, type Sheet } from "@/lib/export/xlsx";
 import { getSession } from "@/lib/auth/session";
 import { authenticateBot, mayReceivePay, SENSITIVE_EXPORTS } from "@/lib/bot/auth";
 import { estimateSalaries } from "@/lib/payroll/estimate";
-import { countWorkingDays, isDoubleDutyNote, splitDayHours } from "@/lib/payroll/hours";
+import {
+  countWorkingDays,
+  isDoubleDutyDay,
+  isDoubleDutyNote,
+  splitDayHours,
+} from "@/lib/payroll/hours";
+import { sundayHoursText } from "@/lib/payroll/sunday-text";
 import type { RegisterItem } from "@/lib/payroll/register";
 import { DEFAULT_PAY_RULE, type AttendanceDay, type DayType } from "@/lib/payroll/types";
 import {
@@ -196,6 +202,8 @@ interface LogRow {
   minutes_late: number | null;
   is_late: boolean | null;
   day_type: string | null;
+  hours_are_final: boolean | null;
+  note: string | null;
 }
 
 export async function GET(request: NextRequest, context: { params: Promise<{ kind: string }> }) {
@@ -538,7 +546,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
           supabase
             .from("attendance_days")
             .select(
-              "profile_id, work_date, first_in, last_out, regular_hours, status, minutes_late, is_late, day_type",
+              "profile_id, work_date, first_in, last_out, regular_hours, status, minutes_late, is_late, day_type, hours_are_final, note",
             )
             .in("profile_id", ids)
             .gte("work_date", from)
@@ -586,6 +594,27 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
         peopleByDepartment.set(d, (peopleByDepartment.get(d) ?? 0) + 1);
       }
 
+      // Sunday and holiday work, written as duty x 2.
+      const sundayCell = (person: (typeof people)[number], row: LogRow | undefined) => {
+        if (!row) return "";
+        const day: AttendanceDay = {
+          workDate: row.work_date,
+          dayType: (row.day_type ?? "workday") as DayType,
+          hoursWorked: Number(row.regular_hours ?? 0),
+          status: (row.status ?? "pending") as AttendanceDay["status"],
+          hoursAreFinal: row.hours_are_final ?? false,
+          doubleDuty: isDoubleDutyNote(row.note),
+        };
+        if (!isDoubleDutyDay(day)) return "";
+        const duty = Number(person.duty_hours ?? 8);
+        const paid = splitDayHours(day, DEFAULT_PAY_RULE, duty, {
+          overtimeEligible: person.overtime_eligible,
+          sundayPolicy: person.sunday_policy,
+        }).overtime;
+        const onDuty = Math.min(paid, duty * (day.doubleDuty ? 2 : 1));
+        return sundayHoursText(onDuty, paid - onDuty);
+      };
+
       const build = (date: string, person: (typeof people)[number]) => {
         const row = dayOf.get(`${person.id}|${date}`);
         return {
@@ -597,6 +626,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
           checkIn: row?.first_in ? formatTime(row.first_in) : "—",
           checkOut: row?.last_out ? formatTime(row.last_out) : "—",
           hours: hours(Number(row?.regular_hours ?? 0)),
+          sunday: sundayCell(person, row),
           // A flexible-hours person is never late, whatever the stored flag says,
           // and nobody is late for a day off or a holiday — payroll deducts none.
           late:
@@ -626,6 +656,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
         r.checkIn,
         r.checkOut,
         r.hours,
+        r.sunday,
         r.late,
         r.status,
       ];
@@ -751,6 +782,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
               { header: "Check in", width: 56 },
               { header: "Check out", width: 56 },
               { header: "Hours", width: 40, align: "right" },
+              { header: "Sunday x2 (h)", width: 84, align: "right" },
               { header: "Late (min)", width: 44, align: "right" },
               { header: "Status", width: 58 },
             ],
@@ -761,7 +793,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
               peopleByDepartment,
               (r) => ({ cells: cells(r), ...toneOf(r) }),
             ),
-            totals: ["Total", "", `${people.length} people`, "", "", "", totalHours, "", ""],
+            totals: ["Total", "", `${people.length} people`, "", "", "", totalHours, "", "", ""],
             orientation: "landscape",
           }),
           filename("attendance-log", "pdf"),
@@ -798,6 +830,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
                 { header: "Check in", width: 12, format: "text" as const },
                 { header: "Check out", width: 12, format: "text" as const },
                 { header: "Hours", width: 10, format: "hours" as const },
+                { header: "Sunday x2 (h)", width: 20, format: "text" as const },
                 { header: "Late (min)", width: 11, format: "number" as const },
                 { header: "Status", width: 14, format: "text" as const },
               ],
@@ -814,6 +847,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
                     r.checkIn,
                     r.checkOut,
                     r.hours,
+                    r.sunday,
                     r.late,
                     r.status,
                   ],
@@ -827,6 +861,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
                 "",
                 "",
                 hours(day.reduce((t, r) => t + r.hours, 0)),
+                "",
                 "",
                 "",
               ],
@@ -848,6 +883,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
               { header: "Check in", width: 12, format: "text" },
               { header: "Check out", width: 12, format: "text" },
               { header: "Hours", width: 10, format: "hours" },
+              { header: "Sunday x2 (h)", width: 20, format: "text" },
               { header: "Late (min)", width: 11, format: "number" },
               { header: "Status", width: 14, format: "text" },
             ],
@@ -858,7 +894,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
               peopleByDepartment,
               (r) => ({ cells: cells(r), ...toneOf(r) }),
             ),
-            totals: ["", "", `${people.length} people`, "", "", "", totalHours, "", ""],
+            totals: ["", "", `${people.length} people`, "", "", "", totalHours, "", "", ""],
           },
           {
             name: "Each day",

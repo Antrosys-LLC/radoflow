@@ -13,6 +13,7 @@ import {
   sundayPay as sundayPayOf,
   type DutyTerms,
 } from "./hours";
+import { sundayLineLabel } from "./sunday-text";
 import { calculateLatePenalties } from "./late";
 import type {
   AttendanceDay,
@@ -323,11 +324,7 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
    * pay) and only the hours past the duty are paid at the overtime rate. See
    * `sundayPay`. `otPay` is weekday overtime plus Sunday, as it always was.
    */
-  const dutyHourly = isMonthly
-    ? dutyHours > 0
-      ? perDay / dutyHours
-      : 0
-    : employee.hourlyRate;
+  const dutyHourly = isMonthly ? (dutyHours > 0 ? perDay / dutyHours : 0) : employee.hourlyRate;
   const sunday = sundayPayOf(days, rule, dutyHours, terms, { dutyHourly, overtime: otRate });
   const sundayPay = sunday.amount;
   const weekdayOtHours = roundMoney(hours.overtime - sunday.hours);
@@ -347,10 +344,13 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   if (sundayPay > 0) {
     lines.push({
       code: "SUNDAY",
-      label:
-        sunday.overtimeHours > 0
-          ? `Sunday / holiday work (${sunday.dutyHours} duty h at double, ${sunday.overtimeHours} h overtime)`
-          : "Sunday / holiday work (duty at double)",
+      label: sundayLineLabel(sunday),
+      sunday: {
+        dutyHours: sunday.dutyHours,
+        overtimeHours: sunday.overtimeHours,
+        normalAmount: sunday.normalAmount,
+        overtimeAmount: sunday.overtimeAmount,
+      },
       kind: "earning",
       hours: sunday.hours,
       days: sunday.days,

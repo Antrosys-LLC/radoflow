@@ -136,7 +136,7 @@ function toWinAnsi(text: string): string {
   return text
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
-    .replace(/[–—]/g, "-")
+    .replace(/[–—−]/g, "-")
     .replace(/…/g, "...")
     .replace(/₨/g, "Rs")
     .replace(/[^\x20-\x7e\xa0-\xff]/g, "?");

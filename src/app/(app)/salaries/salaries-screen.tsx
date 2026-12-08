@@ -63,6 +63,9 @@ export interface PaymentView {
   basePay: number;
   overtimeHours: number;
   overtimePay: number;
+  sundayPay: number;
+  /** Sunday pay written as normal x 2. */
+  sundayText: string;
   allowances: number;
   advances: number;
   suit: number;
@@ -658,6 +661,7 @@ function Breakdown({
       row.overtimePay,
       row.overtimeHours ? `${Math.round(row.overtimeHours * 100) / 100} h` : undefined,
     ],
+    [t.logs.sundays, row.sundayPay, row.sundayText || undefined],
     [t.salaries.allowancesLine, row.allowances, undefined],
   ];
   const deductions: [string, number][] = [

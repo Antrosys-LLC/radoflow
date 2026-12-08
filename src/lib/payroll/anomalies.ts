@@ -144,7 +144,9 @@ export function describeAnomaly(candidate: AnomalyCandidate): string {
 
   if (candidate.reasons.includes("attendance_note")) {
     const notes = candidate.attendanceNotes.map((n) => n.workDate + ": " + n.note).join("; ");
-    parts.push("Attendance problem on " + candidate.attendanceNotes.length + " day(s) — " + notes + ".");
+    parts.push(
+      "Attendance problem on " + candidate.attendanceNotes.length + " day(s) — " + notes + ".",
+    );
   }
 
   if (candidate.reasons.includes("pay_outlier") && candidate.averageTrailingNet !== null) {

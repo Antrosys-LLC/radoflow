@@ -56,12 +56,8 @@ describe("the register files", () => {
 
   const groups = groupRegister([
     toRegisterRow(person({})),
-    toRegisterRow(
-      person({ profileId: "q", name: "Sara", code: "RD-202", leftOn: "2026-10-15" }),
-    ),
-    toRegisterRow(
-      person({ profileId: "r", name: "Omar", code: "RD-303", joinedOn: "2026-10-20" }),
-    ),
+    toRegisterRow(person({ profileId: "q", name: "Sara", code: "RD-202", leftOn: "2026-10-15" })),
+    toRegisterRow(person({ profileId: "r", name: "Omar", code: "RD-303", joinedOn: "2026-10-20" })),
   ]);
   const meta = { title: "SALARY REGISTER", subtitle: "Oct 2026" };
 

@@ -326,7 +326,16 @@ export function sundayPay(
   dutyHours: number | undefined,
   terms: DutyTerms,
   rates: { dutyHourly: number; overtime: number },
-): { hours: number; days: number; dutyHours: number; overtimeHours: number; amount: number } {
+): {
+  hours: number;
+  days: number;
+  dutyHours: number;
+  overtimeHours: number;
+  /** The duty at the normal rate, before it is doubled. */
+  normalAmount: number;
+  overtimeAmount: number;
+  amount: number;
+} {
   let dutyPart = 0;
   let overtimePart = 0;
   let count = 0;
@@ -344,6 +353,8 @@ export function sundayPay(
     days: count,
     dutyHours: dutyPart,
     overtimeHours: overtimePart,
+    normalAmount: round2(dutyPart * rates.dutyHourly),
+    overtimeAmount: round2(overtimePart * rates.overtime),
     amount: round2(dutyPart * 2 * rates.dutyHourly + overtimePart * rates.overtime),
   };
 }

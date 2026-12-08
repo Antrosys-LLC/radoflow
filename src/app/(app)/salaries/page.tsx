@@ -6,6 +6,7 @@ import { dictionaryFor } from "@/lib/i18n";
 import { LEDGER_CODES, loanBalance, type LoanRow, type RecoveryRow } from "@/lib/payroll/ledger";
 import type { PayslipLine } from "@/lib/payroll/types";
 import { isSchemaOutOfDate } from "@/lib/supabase/schema-error";
+import { sundayPayText } from "@/lib/payroll/sunday-text";
 import { createClient } from "@/lib/supabase/server";
 import { todayInPakistan } from "@/lib/time";
 
@@ -44,7 +45,8 @@ function breakdownOf(lines: readonly PayslipLine[]) {
 
   return {
     allowances: sum(
-      (line) => line.kind === "earning" && !["OT", "SUNDAY", "WEEKEND", "HOLIDAY"].includes(line.code),
+      (line) =>
+        line.kind === "earning" && !["OT", "SUNDAY", "WEEKEND", "HOLIDAY"].includes(line.code),
     ),
     advances: sum(
       (line) =>
@@ -78,6 +80,8 @@ function breakdownOf(lines: readonly PayslipLine[]) {
  * and suits and allowances the office enters through the month, and the loans
  * being paid back a month at a time. All three feed the next payroll run.
  */
+const sundayLine = (lines: readonly PayslipLine[]) => lines.find((l) => l.code === "SUNDAY");
+
 export default async function SalariesPage({
   searchParams,
 }: {
@@ -206,8 +210,22 @@ export default async function SalariesPage({
             item.working_days == null ? Number(item.days_present) : Number(item.working_days),
           basePay: Number(item.base_pay),
           overtimeHours:
-            Number(item.ot_hours) + Number(item.weekend_hours) + Number(item.holiday_hours),
-          overtimePay: Number(item.ot_pay) + Number(item.weekend_pay) + Number(item.holiday_pay),
+            Number(item.ot_hours) +
+            Number(item.weekend_hours) +
+            Number(item.holiday_hours) -
+            Number(sundayLine(lines)?.hours ?? 0),
+          overtimePay:
+            Number(item.ot_pay) +
+            Number(item.weekend_pay) +
+            Number(item.holiday_pay) -
+            Number(sundayLine(lines)?.amount ?? 0),
+          sundayPay: Number(sundayLine(lines)?.amount ?? 0),
+          sundayText: sundayLine(lines)?.sunday
+            ? sundayPayText(
+                sundayLine(lines)!.sunday!.normalAmount,
+                sundayLine(lines)!.sunday!.overtimeAmount,
+              )
+            : "",
           ...breakdownOf(lines),
           paidAmount: item.paid_amount == null ? null : Number(item.paid_amount),
           paidDifference: item.paid_difference == null ? null : Number(item.paid_difference),

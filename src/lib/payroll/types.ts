@@ -225,6 +225,13 @@ export interface PayComponent {
 
 /** A single line on the payslip. */
 export interface PayslipLine {
+  /** On the Sunday line: what was doubled, and the overtime beside it. */
+  sunday?: {
+    dutyHours: number;
+    overtimeHours: number;
+    normalAmount: number;
+    overtimeAmount: number;
+  };
   code: string;
   label: string;
   kind: ComponentKind | "base";

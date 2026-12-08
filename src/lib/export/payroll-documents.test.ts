@@ -71,17 +71,15 @@ describe("payroll register documents", () => {
     const order = [
       "S RATE",
       "WD DAYS",
-      "WD AMOUNT",
-      "SUN AMOUNT",
-      "OT AMOUNT",
+      "WD AMT",
+      "SUN x2",
+      "OT AMT",
       "G SALARY",
       "LATE DED.",
       "LOAN DED.",
       "SUITE DED.",
       "NET PAY",
-    ].map((h) =>
-      xml.indexOf(`>${h}<`),
-    );
+    ].map((h) => xml.indexOf(`>${h}<`));
     expect(order.every((i) => i > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(xml).not.toContain("OTHER DED.");

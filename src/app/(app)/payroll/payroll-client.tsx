@@ -3,7 +3,17 @@
 import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFormStatus } from "react-dom";
-import { AlertTriangle, BadgeCheck, Banknote, Check, FileText, Play, Plus, Trash2, X } from "lucide-react";
+import {
+  AlertTriangle,
+  BadgeCheck,
+  Banknote,
+  Check,
+  FileText,
+  Play,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { AskAbout } from "@/components/assistant/ask-about";
@@ -155,9 +165,7 @@ export function PayrollClient({
 
   const movers = useMemo(
     () =>
-      items
-        .map((item) => toRegisterRow(item.register))
-        .filter((row) => row.joinedOn || row.leftOn),
+      items.map((item) => toRegisterRow(item.register)).filter((row) => row.joinedOn || row.leftOn),
     [items],
   );
 
@@ -382,7 +390,10 @@ export function PayrollClient({
                 </button>
               ) : null}
 
-              {can.run && !selected.locked && selected.status !== "approved" && selected.status !== "paid" ? (
+              {can.run &&
+              !selected.locked &&
+              selected.status !== "approved" &&
+              selected.status !== "paid" ? (
                 <button
                   type="button"
                   disabled={pending}
@@ -890,13 +901,7 @@ function PayOutButton({
   );
 }
 
-function DeletePeriodDialog({
-  period,
-  onClose,
-}: {
-  period: PeriodRow;
-  onClose: () => void;
-}) {
+function DeletePeriodDialog({ period, onClose }: { period: PeriodRow; onClose: () => void }) {
   const t = useDictionary();
   const router = useRouter();
   const [password, setPassword] = useState("");
@@ -1248,7 +1253,7 @@ function Section({
             className="flex items-center justify-between gap-3 rounded-2xl bg-secondary px-4 py-2.5"
           >
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-foreground">
+              <p className="break-words text-sm font-medium text-foreground">
                 <Latin>{line.label}</Latin>
               </p>
               {line.hours != null && line.rate != null ? (

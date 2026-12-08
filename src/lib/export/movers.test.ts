@@ -18,7 +18,9 @@ const mover = toRegisterRow({
   gross: 10750,
   withheld: 0,
   net: 10750,
-  lines: [{ code: "SUNDAY", label: "Sunday work", kind: "earning", hours: 6, days: 1, amount: 750 }],
+  lines: [
+    { code: "SUNDAY", label: "Sunday work", kind: "earning", hours: 6, days: 1, amount: 750 },
+  ],
   joinedOn: "2026-08-20",
 });
 

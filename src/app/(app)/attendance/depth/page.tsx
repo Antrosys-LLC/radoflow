@@ -16,6 +16,7 @@ import { attendancePay } from "@/lib/payroll/attendance-pay";
 import { employedDaysInMonth } from "@/lib/payroll/employment";
 import { isDoubleDutyNote, isSunday, roundMoney } from "@/lib/payroll/hours";
 import { toEmployee, toLateTier } from "@/lib/payroll/mappers";
+import { sundayHoursText, sundayPayText } from "@/lib/payroll/sunday-text";
 import {
   DEFAULT_PAY_RULE,
   type AttendanceDay,
@@ -106,6 +107,9 @@ interface PricedDay {
   offPay: number;
   lateDeduction: number;
   total: number;
+  /** Sunday work written as normal x 2; empty when there is none. */
+  offHoursText: string;
+  offPayText: string;
 }
 
 function datesBetween(from: string, to: string): string[] {
@@ -290,6 +294,8 @@ export default async function DepthAttendanceLogPage({
           offPay: 0,
           lateDeduction: 0,
           total: 0,
+          offHoursText: "",
+          offPayText: "",
         };
       }
       const pay = payOf(person, [toDay(row)]);
@@ -306,6 +312,8 @@ export default async function DepthAttendanceLogPage({
         dayPay,
         overtimePay: pay.overtimePay,
         offPay: pay.offPay,
+        offHoursText: sundayHoursText(pay.sunday.dutyHours, pay.sunday.overtimeHours),
+        offPayText: sundayPayText(pay.sunday.normalAmount, pay.sunday.overtimeAmount),
         lateDeduction: pay.lateDeduction,
         total: roundMoney(dayPay + pay.overtimePay + pay.offPay - pay.lateDeduction),
       };
@@ -338,6 +346,10 @@ export default async function DepthAttendanceLogPage({
         offPay: whole.offPay,
         lateDeduction: whole.lateDeduction,
         total: whole.total,
+      },
+      sundayText: {
+        hours: sundayHoursText(whole.sunday.dutyHours, whole.sunday.overtimeHours),
+        pay: sundayPayText(whole.sunday.normalAmount, whole.sunday.overtimeAmount),
       },
       item: itemOf.get(person.id) ?? null,
     };
@@ -470,13 +482,14 @@ export default async function DepthAttendanceLogPage({
             <Tile label="Late deductions" value={rs(roundMoney(grand.late))} />
             <Tile label="Earned after lateness" value={rs(roundMoney(grand.total))} strong />
           </div>
-          {people.map(({ person, priced, totals, item }) => (
+          {people.map(({ person, priced, totals, sundayText, item }) => (
             <PersonCard
               key={person.id}
               person={person}
               department={person.department_id ? (deptName.get(person.department_id) ?? "") : ""}
               priced={priced}
               totals={totals}
+              sundayText={sundayText}
               item={item}
               periodLabel={period?.label ?? null}
               statusLabels={t.status.attendance}
@@ -515,6 +528,7 @@ function PersonCard({
   department,
   priced,
   totals,
+  sundayText,
   item,
   periodLabel,
   statusLabels,
@@ -536,6 +550,7 @@ function PersonCard({
     | "total",
     number
   >;
+  sundayText: { hours: string; pay: string };
   item: { gross: number; deductions: number; tax: number; net: number; breakdown: unknown } | null;
   periodLabel: string | null;
   statusLabels: Record<AttendanceStatus, string>;
@@ -631,11 +646,11 @@ function PersonCard({
                   <td className={cell}>{hrs(d.hours)}</td>
                   <td className={cell}>{hrs(d.duty)}</td>
                   <td className={cell}>{hrs(d.overtime)}</td>
-                  <td className={cell}>{hrs(d.offHours)}</td>
+                  <td className={cell}>{d.offHoursText || hrs(d.offHours)}</td>
                   <td className={cell}>{d.lateMinutes > 0 ? d.lateMinutes : "—"}</td>
                   <td className={cell}>{rs(d.dayPay)}</td>
                   <td className={cell}>{rs(d.overtimePay)}</td>
-                  <td className={cell}>{rs(d.offPay)}</td>
+                  <td className={cell}>{d.offPayText || rs(d.offPay)}</td>
                   <td className={cn(cell, d.lateDeduction > 0 && "text-red-600")}>
                     {d.lateDeduction > 0 ? `− Rs ${money(d.lateDeduction)}` : "—"}
                   </td>
@@ -659,11 +674,11 @@ function PersonCard({
               <td className={cell}>{hrs(totals.hours)}</td>
               <td className={cell}>{hrs(totals.duty)}</td>
               <td className={cell}>{hrs(totals.overtime)}</td>
-              <td className={cell}>{hrs(totals.offHours)}</td>
+              <td className={cell}>{sundayText.hours || hrs(totals.offHours)}</td>
               <td className={cell}>{totals.lateMinutes || "—"}</td>
               <td className={cell}>{rs(totals.dayPay)}</td>
               <td className={cell}>{rs(totals.overtimePay)}</td>
-              <td className={cell}>{rs(totals.offPay)}</td>
+              <td className={cell}>{sundayText.pay || rs(totals.offPay)}</td>
               <td className={cn(cell, totals.lateDeduction > 0 && "text-red-600")}>
                 {totals.lateDeduction > 0 ? `− Rs ${money(totals.lateDeduction)}` : "—"}
               </td>

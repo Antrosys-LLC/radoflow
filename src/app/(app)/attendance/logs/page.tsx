@@ -33,11 +33,13 @@ import {
   overtimeRate,
   roundMoney,
   splitDayHours,
+  isDoubleDutyDay,
   isDoubleDutyNote,
 } from "@/lib/payroll/hours";
 import { attendancePay } from "@/lib/payroll/attendance-pay";
 import { employedDaysInMonth } from "@/lib/payroll/employment";
 import { toEmployee, toLateTier } from "@/lib/payroll/mappers";
+import { sundayHoursText, sundayPayText } from "@/lib/payroll/sunday-text";
 import {
   DEFAULT_PAY_RULE,
   type AttendanceDay,
@@ -163,6 +165,9 @@ interface Summary {
   /** Sunday, off-day and holiday hours worked. */
   sundayHours: number;
   sundayPay: number;
+  /** Sunday work written as normal x 2; empty when there is none. */
+  sundayHoursText: string;
+  sundayPayText: string;
   overtimePay: number;
   lateAmount: number;
 }
@@ -403,6 +408,8 @@ export default async function AttendanceLogPage({
       sundayDays: pay.sundayDays,
       sundayHours: pay.offHours,
       sundayPay: pay.offPay,
+      sundayHoursText: sundayHoursText(pay.sunday.dutyHours, pay.sunday.overtimeHours),
+      sundayPayText: sundayPayText(pay.sunday.normalAmount, pay.sunday.overtimeAmount),
       overtimePay: pay.overtimePay,
       lateAmount: pay.lateDeduction,
       overtime: pay.overtimeHours,
@@ -996,13 +1003,13 @@ function Cohort({
                     )}
                   >
                     {row.sundayHours > 0 ? (
-                      <Latin>{`${row.sundayDays} d · ${formatHours(row.sundayHours)}`}</Latin>
+                      <Latin>{`${row.sundayDays} d · ${row.sundayHoursText || formatHours(row.sundayHours)}`}</Latin>
                     ) : (
                       "—"
                     )}
                   </td>
                   <td className="px-4 py-3 text-end tabular-nums">
-                    <Latin>{amount(row.sundayPay)}</Latin>
+                    <Latin>{row.sundayPayText || amount(row.sundayPay)}</Latin>
                   </td>
                   <td
                     className={cn(
@@ -1161,8 +1168,8 @@ function PersonLog({
         <Tile
           icon={CalendarDays}
           label={t.logs.sundays}
-          value={`${summary.sundayDays} d · ${formatHours(summary.sundayHours)}`}
-          hint={amount(summary.sundayPay)}
+          value={`${summary.sundayDays} d · ${summary.sundayHoursText || formatHours(summary.sundayHours)}`}
+          hint={summary.sundayPayText || amount(summary.sundayPay)}
         />
         <Tile
           icon={TriangleAlert}
@@ -1231,7 +1238,7 @@ function PersonLog({
               <Latin>
                 {summary.paidDays} × {money(perDay)} = {money(summary.workingPay)}
                 {summary.sundayHours > 0
-                  ? ` + Sundays/off-days ${formatHours(summary.sundayHours)} h = ${money(summary.sundayPay)}`
+                  ? ` + Sundays/off-days ${summary.sundayHoursText || formatHours(summary.sundayHours)} h, ${summary.sundayPayText || money(summary.sundayPay)}`
                   : ""}
                 {summary.overtime > 0
                   ? ` + overtime ${formatHours(summary.overtime)} × ${money(perOtHour)} = ${money(summary.overtimePay)}`
@@ -1314,10 +1321,18 @@ function PersonLog({
                 // A default Sunday's hours are overtime by rule; off-days and
                 // holidays run at their own rates. All three are "not a working
                 // day", so they sit in one column apart from weekday overtime.
-                const offDayHours = sunday
+                const doubled = isDoubleDutyDay(summary.asDays[index]!);
+                const offDayHours = doubled
                   ? buckets.overtime + buckets.weekend + buckets.holiday
                   : buckets.weekend + buckets.holiday;
-                const weekdayOvertime = sunday ? 0 : buckets.overtime;
+                const weekdayOvertime = doubled ? 0 : buckets.overtime;
+                const dutyThatDay = dutyHours * (summary.asDays[index]!.doubleDuty ? 2 : 1);
+                const offDayText = doubled
+                  ? sundayHoursText(
+                      Math.min(buckets.overtime, dutyThatDay),
+                      Math.max(0, buckets.overtime - dutyThatDay),
+                    )
+                  : "";
 
                 return (
                   <tr
@@ -1392,7 +1407,11 @@ function PersonLog({
                         offDayHours > 0 && "font-semibold text-success",
                       )}
                     >
-                      {offDayHours > 0 ? <Latin>{formatHours(offDayHours)}</Latin> : "—"}
+                      {offDayHours > 0 ? (
+                        <Latin>{offDayText || formatHours(offDayHours)}</Latin>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td
                       className={cn(

@@ -15,7 +15,7 @@ import { buildWorkbook, type Sheet } from "@/lib/export/xlsx";
 import { getSession } from "@/lib/auth/session";
 import { authenticateBot, mayReceivePay, SENSITIVE_EXPORTS } from "@/lib/bot/auth";
 import { estimateSalaries } from "@/lib/payroll/estimate";
-import { countWorkingDays, splitDayHours } from "@/lib/payroll/hours";
+import { countWorkingDays, isDoubleDutyNote, splitDayHours } from "@/lib/payroll/hours";
 import type { RegisterItem } from "@/lib/payroll/register";
 import { DEFAULT_PAY_RULE, type AttendanceDay, type DayType } from "@/lib/payroll/types";
 import {
@@ -183,6 +183,7 @@ interface DayRow {
   minutes_late: number | null;
   is_late: boolean | null;
   hours_are_final: boolean | null;
+  note?: string | null;
 }
 
 interface LogRow {
@@ -918,7 +919,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
           supabase
             .from("attendance_days")
             .select(
-              "profile_id, work_date, regular_hours, day_type, status, minutes_late, is_late, hours_are_final",
+              "profile_id, work_date, regular_hours, day_type, status, minutes_late, is_late, hours_are_final, note",
             )
             .in("profile_id", ids)
             .gte("work_date", from)
@@ -943,6 +944,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ kin
           status: (row.status ?? "pending") as AttendanceDay["status"],
           minutesLate: row.minutes_late ?? 0,
           hoursAreFinal: row.hours_are_final ?? false,
+          doubleDuty: isDoubleDutyNote(row.note),
         }));
         const buckets = days.map((d) =>
           splitDayHours(d, DEFAULT_PAY_RULE, Number(person.duty_hours), {

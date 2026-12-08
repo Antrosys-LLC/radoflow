@@ -27,6 +27,7 @@ import {
   dailyRate,
   daysInMonthOf,
   overtimeRate,
+  isDoubleDutyNote,
   splitDayHours,
 } from "@/lib/payroll/hours";
 import { DEFAULT_PAY_RULE, type AttendanceDay, type DayType } from "@/lib/payroll/types";
@@ -113,7 +114,7 @@ export default async function ReportsPage({
       (batch, first, last) =>
         supabase
           .from("attendance_days")
-          .select("profile_id, work_date, regular_hours, day_type, status, hours_are_final")
+          .select("profile_id, work_date, regular_hours, day_type, status, hours_are_final, note")
           .in("profile_id", batch)
           .gte("work_date", from)
           .lte("work_date", to)
@@ -158,6 +159,7 @@ export default async function ReportsPage({
       // for the same month — the guarantee this page's own header comment
       // makes.
       hoursAreFinal: row.hours_are_final ?? false,
+      doubleDuty: isDoubleDutyNote(row.note),
     });
     byPerson.set(row.profile_id, list);
   }

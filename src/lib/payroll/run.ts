@@ -9,7 +9,7 @@ import {
   type LoanRow,
   type RecoveryRow,
 } from "./ledger";
-import { daysBetween, daysInMonthOf, roundMoney } from "./hours";
+import { daysBetween, daysInMonthOf, isDoubleDutyNote, roundMoney } from "./hours";
 import { toEmployee, toLateTier, toPayComponent, toPayRule } from "./mappers";
 import type { AttendanceDay, DayType, PayComponent, PayrollResult } from "./types";
 import { PAGE_SIZE, selectAllInBatches } from "@/lib/supabase/in-batches";
@@ -54,6 +54,7 @@ interface AttendanceRow {
   regular_hours: number | string | null;
   minutes_late: number | null;
   hours_are_final: boolean | null;
+  note: string | null;
 }
 
 /** One person's own allowance or deduction line. */
@@ -194,7 +195,7 @@ export async function runPayrollForPeriod(periodId: string): Promise<RunSummary>
       supabase
         .from("attendance_days")
         .select(
-          "profile_id, work_date, day_type, status, regular_hours, minutes_late, hours_are_final",
+          "profile_id, work_date, day_type, status, regular_hours, minutes_late, hours_are_final, note",
         )
         .gte("work_date", period.period_start)
         .lte("work_date", period.period_end)
@@ -216,6 +217,7 @@ export async function runPayrollForPeriod(periodId: string): Promise<RunSummary>
       status: (row.status ?? "pending") as AttendanceDay["status"],
       minutesLate: row.minutes_late ?? 0,
       hoursAreFinal: row.hours_are_final ?? false,
+      doubleDuty: isDoubleDutyNote(row.note),
     });
     daysByProfile.set(row.profile_id, list);
   }

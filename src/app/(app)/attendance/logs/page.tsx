@@ -33,6 +33,8 @@ import {
   overtimeRate,
   roundMoney,
   splitDayHours,
+  isDoubleDutyNote,
+  secondDutyHours,
   sundayPay,
 } from "@/lib/payroll/hours";
 import { calculateLatePenalties } from "@/lib/payroll/late";
@@ -379,6 +381,7 @@ export default async function AttendanceLogPage({
       // floored a second time, and this screen's "buckets payroll would
       // produce" stop being that.
       hoursAreFinal: row.hours_are_final ?? false,
+      doubleDuty: isDoubleDutyNote(row.note),
     }));
 
     const buckets = asDays.map((d) => splitDayHours(d, rule, dutyHours));
@@ -411,7 +414,10 @@ export default async function AttendanceLogPage({
       asDays,
       buckets,
       workingDays,
-      workingPay: roundMoney(workingDays * perDay),
+      workingPay: roundMoney(
+        workingDays * perDay +
+          (dutyHours > 0 ? (secondDutyHours(asDays, rule, dutyHours) * perDay) / dutyHours : 0),
+      ),
       sundayDays: sunday.days,
       sundayHours: roundMoney(sunday.hours + offHours + holidayHours),
       sundayPay: priced

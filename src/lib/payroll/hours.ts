@@ -61,6 +61,19 @@ export function isDoubleDutyDay(day: { workDate: string; dayType: string }): boo
   return day.dayType === "holiday" || (isSunday(day.workDate) && day.dayType === "off");
 }
 
+/** Written into an attendance day's note to count it as two duties. */
+export const DOUBLE_DUTY_MARK = "[double duty]";
+
+export function isDoubleDutyNote(note: string | null | undefined): boolean {
+  return (note ?? "").toLowerCase().includes(DOUBLE_DUTY_MARK);
+}
+
+/** The hours of one date the salary covers: twice the duty on a marked day. */
+function dutyHoursOn(day: AttendanceDay, rule: PayRule, dutyHours?: number): number {
+  const duty = dutyHours && dutyHours > 0 ? dutyHours : rule.standardHoursPerDay;
+  return day.doubleDuty ? duty * 2 : duty;
+}
+
 /** Calendar days in the month a `YYYY-MM-DD` date falls in: 28, 29, 30 or 31. */
 export function daysInMonthOf(workDate: string): number {
   const parsed = new Date(`${workDate}T00:00:00Z`);
@@ -156,8 +169,7 @@ export function splitDayHours(
      * not earn less than that. Only the hours past duty are lost.
      */
     if (day.dayType === "holiday" && !earnsOvertime) {
-      const duty = dutyHours && dutyHours > 0 ? dutyHours : rule.standardHoursPerDay;
-      return { ...EMPTY_BUCKETS, overtime: Math.min(worked, duty) };
+      return { ...EMPTY_BUCKETS, overtime: Math.min(worked, dutyHoursOn(day, rule, dutyHours)) };
     }
     /*
      * Two arrangements pay nothing for a Sunday. Someone on no overtime at all
@@ -181,7 +193,7 @@ export function splitDayHours(
 
     case "workday":
     case "special_working": {
-      const standard = dutyHours && dutyHours > 0 ? dutyHours : rule.standardHoursPerDay;
+      const standard = dutyHoursOn(day, rule, dutyHours);
       if (worked <= standard) {
         return { ...EMPTY_BUCKETS, regular: worked };
       }
@@ -256,7 +268,7 @@ export function excessHours(
   const earnsOvertime = terms.overtimeEligible ?? true;
   if (!earnsOvertime) return 0;
 
-  const standard = dutyHours && dutyHours > 0 ? dutyHours : rule.standardHoursPerDay;
+  const standard = dutyHoursOn(day, rule, dutyHours);
   if (worked <= standard) return 0;
 
   const excess = round2(worked - standard);
@@ -315,7 +327,6 @@ export function sundayPay(
   terms: DutyTerms,
   rates: { dutyHourly: number; overtime: number },
 ): { hours: number; days: number; dutyHours: number; overtimeHours: number; amount: number } {
-  const duty = dutyHours && dutyHours > 0 ? dutyHours : rule.standardHoursPerDay;
   let dutyPart = 0;
   let overtimePart = 0;
   let count = 0;
@@ -323,7 +334,7 @@ export function sundayPay(
     if (!isDoubleDutyDay(day)) continue;
     const worked = splitDayHours(day, rule, dutyHours, terms).overtime;
     if (worked <= 0) continue;
-    const onDuty = Math.min(worked, duty);
+    const onDuty = Math.min(worked, dutyHoursOn(day, rule, dutyHours));
     dutyPart = round2(dutyPart + onDuty);
     overtimePart = round2(overtimePart + worked - onDuty);
     count += 1;
@@ -335,6 +346,26 @@ export function sundayPay(
     overtimeHours: overtimePart,
     amount: round2(dutyPart * 2 * rates.dutyHourly + overtimePart * rates.overtime),
   };
+}
+
+/**
+ * Duty hours worked as a second duty on a marked working day. Base pay counts
+ * the date once, so these are paid on top at the duty rate. A marked Sunday or
+ * holiday is not here: `sundayPay` doubles both of its duties.
+ */
+export function secondDutyHours(
+  days: readonly AttendanceDay[],
+  rule: PayRule,
+  dutyHours?: number,
+  terms: DutyTerms = {},
+): number {
+  const duty = dutyHours && dutyHours > 0 ? dutyHours : rule.standardHoursPerDay;
+  return round2(
+    days.reduce((total, day) => {
+      if (!day.doubleDuty || isDoubleDutyDay(day)) return total;
+      return total + Math.max(0, splitDayHours(day, rule, dutyHours, terms).regular - duty);
+    }, 0),
+  );
 }
 
 /** Adds a day's buckets into a running period total. */

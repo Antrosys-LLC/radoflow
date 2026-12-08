@@ -14,9 +14,11 @@ import {
 import { matchesPerson } from "@/lib/people/match";
 import {
   dailyRate,
+  isDoubleDutyNote,
   isSunday,
   overtimeRate,
   roundMoney,
+  secondDutyHours,
   splitDayHours,
   sundayPay,
 } from "@/lib/payroll/hours";
@@ -285,6 +287,7 @@ export default async function DepthAttendanceLogPage({
         status: (row.status ?? "pending") as AttendanceDay["status"],
         minutesLate: row.minutes_late ?? 0,
         hoursAreFinal: row.hours_are_final ?? false,
+        doubleDuty: isDoubleDutyNote(row.note),
       };
       const b = splitDayHours(day, rule, dutyHours);
       const attended = day.status === "present" || day.status === "partial";
@@ -297,8 +300,12 @@ export default async function DepthAttendanceLogPage({
       const sundayOt = sundayWorked.hours;
       const weekdayOt = roundMoney(b.overtime - sundayOt);
       const offHours = roundMoney(sundayOt + b.weekend + b.holiday);
+      // A marked second duty is a second day's pay on the same date.
+      const second = dutyHours > 0 ? (secondDutyHours([day], rule, dutyHours) * perDay) / dutyHours : 0;
       const dayPay =
-        priced && attended && !sunday && day.dayType !== "holiday" ? roundMoney(perDay) : 0;
+        priced && attended && !sunday && day.dayType !== "holiday"
+          ? roundMoney(perDay + second)
+          : 0;
       const overtimePay = roundMoney(weekdayOt * perOt);
       const offPay = priced
         ? roundMoney(sundayWorked.amount + b.weekend * weekendRate + b.holiday * holidayRate)

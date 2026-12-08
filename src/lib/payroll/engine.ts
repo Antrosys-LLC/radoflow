@@ -8,6 +8,7 @@ import {
   excessHours,
   overtimeRate,
   roundMoney,
+  secondDutyHours,
   splitDayHours,
   sundayPay as sundayPayOf,
   type DutyTerms,
@@ -284,6 +285,21 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
       hours: hours.regular,
       rate: hourlyRate,
       amount: basePay,
+    });
+  }
+
+  // Base pay counts a date once; a marked second duty is paid on top. Hourly
+  // staff already have those hours in `hours.regular`.
+  const secondHours = isMonthly ? secondDutyHours(days, rule, dutyHours, terms) : 0;
+  if (secondHours > 0 && dutyHours > 0) {
+    const amount = roundMoney((secondHours * perDay) / dutyHours);
+    basePay = roundMoney(basePay + amount);
+    lines.push({
+      code: "SECOND_DUTY",
+      label: `Second duty (${secondHours} h)`,
+      kind: "base",
+      hours: secondHours,
+      amount,
     });
   }
 

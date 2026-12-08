@@ -138,6 +138,11 @@ export interface AttendanceDay {
    * the site's fifteen-minute step — hands back some of what the floor took.
    */
   hoursAreFinal?: boolean;
+  /**
+   * The office counted this date as two duties back to back (a 24-hour stay on
+   * a 12-hour duty). Set only by hand, never guessed from the hours.
+   */
+  doubleDuty?: boolean;
 }
 
 /** Worked time split into the buckets that are paid at different rates. */

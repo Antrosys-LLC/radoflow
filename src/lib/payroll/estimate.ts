@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { calculatePayroll } from "./engine";
-import { daysBetween, daysInMonthOf } from "./hours";
+import { daysBetween, daysInMonthOf, isDoubleDutyNote } from "./hours";
 import { ledgerFor, monthOf, type AdjustmentRow, type LoanRow, type RecoveryRow } from "./ledger";
 import { toEmployee, toLateTier, toPayComponent, toPayRule } from "./mappers";
 import type { AttendanceDay, DayType, Employee, PayComponent, PayrollResult } from "./types";
@@ -70,6 +70,7 @@ interface AttendanceRow {
   regular_hours: number | string | null;
   minutes_late: number | null;
   hours_are_final: boolean | null;
+  note: string | null;
 }
 
 export async function estimateSalaries(
@@ -106,7 +107,7 @@ export async function estimateSalaries(
           supabase
             .from("attendance_days")
             .select(
-              "profile_id, work_date, day_type, status, regular_hours, minutes_late, hours_are_final",
+              "profile_id, work_date, day_type, status, regular_hours, minutes_late, hours_are_final, note",
             )
             .in("profile_id", batch)
             .gte("work_date", from)
@@ -142,6 +143,7 @@ export async function estimateSalaries(
       // gets rounded a second time here, and the estimate stops matching the
       // eventual payslip — the one thing this function exists to guarantee.
       hoursAreFinal: row.hours_are_final ?? false,
+      doubleDuty: isDoubleDutyNote(row.note),
     });
     daysByProfile.set(row.profile_id, list);
   }

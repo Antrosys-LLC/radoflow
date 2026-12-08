@@ -31,6 +31,7 @@ import {
   runningShift,
   type ShiftClock,
 } from "@/lib/attendance/shift-now";
+import { isDoubleDutyNote } from "@/lib/payroll/hours";
 import { DEFAULT_PAY_RULE, type AttendanceDay, type DayType } from "@/lib/payroll/types";
 import { isLeadership } from "@/lib/auth/antrosys";
 import { requireSession } from "@/lib/auth/session";
@@ -123,7 +124,7 @@ export default async function DashboardPage() {
       (ids, first, last) =>
         supabase
           .from("attendance_days")
-          .select("profile_id, work_date, day_type, regular_hours, status, hours_are_final")
+          .select("profile_id, work_date, day_type, regular_hours, status, hours_are_final, note")
           .in("profile_id", ids)
           .gte("work_date", monthStart)
           .lte("work_date", today)
@@ -290,6 +291,7 @@ export default async function DashboardPage() {
       // Without this, a floored day gets rounded a second time here, and this
       // chart stops agreeing with payroll for the same days.
       hoursAreFinal: row.hours_are_final ?? false,
+      doubleDuty: isDoubleDutyNote(row.note),
     });
     monthByPerson.set(row.profile_id, list);
   }

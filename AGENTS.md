@@ -53,6 +53,13 @@ Rules worth knowing before editing:
   2026-12-09): duty at double, the rest overtime, no base pay, no lateness
   (`isDoubleDutyDay`). This replaced the flat holiday rate. Somebody on no
   overtime still gets the doubled duty on a holiday.
+- **Two duties on one date are marked by hand, never guessed** (the office's
+  decision for one person's 24-hour stays, 2026-12-09). `[double duty]` in an
+  attendance day's note makes that date's duty twice as long: a working day pays
+  the second duty on top of the day (`secondDutyHours`), a Sunday or holiday
+  doubles both, and no overtime starts until both are done. A long day without
+  the mark is still capped and flagged as before. Set `is_manual` with it so a
+  recompute does not wipe the note.
 - **`flexible_hours` means no in or out time is enforced.** Lateness is never
   recorded for that person, whatever shift they are rostered to. Hours and
   overtime are still counted from the punches.

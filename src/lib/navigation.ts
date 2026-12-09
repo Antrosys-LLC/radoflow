@@ -95,13 +95,6 @@ const WORK_MENU: readonly NavEntry[] = [
         description: "Punches, hours and what they pay",
       },
       {
-        href: "/attendance/depth",
-        labelKey: "depthAttendanceLog",
-        icon: "depthAttendanceLog",
-        requires: ["attendance.view", "attendance.view.all"],
-        description: "Every day of every person: in, out, overtime, pay and deductions",
-      },
-      {
         href: "/devices/live",
         labelKey: "liveFloor",
         icon: "liveFloor",
@@ -181,6 +174,13 @@ const WORK_MENU: readonly NavEntry[] = [
         icon: "salaries",
         requires: ["payroll.view", "payroll.pay", "payroll.run"],
         description: "Salaries handed over, advances, deductions and loans",
+      },
+      {
+        href: "/attendance/depth",
+        labelKey: "depthAttendanceLog",
+        icon: "depthAttendanceLog",
+        requires: ["attendance.view", "attendance.view.all"],
+        description: "Every day of every person: in, out, overtime, pay and deductions",
       },
     ],
   },

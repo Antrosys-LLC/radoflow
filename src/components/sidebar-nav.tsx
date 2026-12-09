@@ -3,22 +3,24 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 
 import { useDictionary, useLanguage } from "@/components/language-provider";
 import { Latin } from "@/components/latin";
 import { NavIcon } from "@/components/nav-icons";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { directionFor } from "@/lib/i18n";
+import { activeMenuHref } from "@/lib/settings-path";
 import { rememberSidebar } from "@/lib/sidebar";
 import { cn } from "@/lib/utils";
-import type { NavSection } from "@/lib/navigation";
-
-/** Marks the deepest matching entry so /devices/abc still highlights Devices. */
-function isActive(pathname: string, href: string): boolean {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
+import type { NavEntry, NavGroup, NavItem, NavSection } from "@/lib/navigation";
 
 /**
  * How many requests are waiting on this person, as a badge.
@@ -57,6 +59,162 @@ function SideHint({ label, children }: { label: string; children: React.ReactEle
   );
 }
 
+/** Every page in the menu, parents opened out, in menu order. */
+function pagesOf(sections: NavSection[]): NavItem[] {
+  return sections.flatMap((section) =>
+    section.items.flatMap((entry: NavEntry) => ("items" in entry ? entry.items : [entry])),
+  );
+}
+
+/** The one page in the menu that stands for where we are. */
+function useActiveHref(sections: NavSection[]): string | null {
+  const pathname = usePathname();
+  return activeMenuHref(
+    pathname,
+    pagesOf(sections).map((item) => item.href),
+  );
+}
+
+const ROW = "relative flex items-center gap-3 rounded-xl text-sm font-semibold transition-colors";
+const LIT = "bg-primary text-primary-foreground";
+const DIM = "text-muted-foreground hover:bg-secondary hover:text-foreground";
+
+function PageLink({
+  item,
+  active,
+  pending = 0,
+  collapsed = false,
+  nested = false,
+}: {
+  item: NavItem;
+  active: boolean;
+  pending?: number;
+  collapsed?: boolean;
+  /** Under a parent: indented, and a size down. */
+  nested?: boolean;
+}) {
+  const t = useDictionary();
+  const label = t.nav[item.labelKey];
+  const link = (
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        ROW,
+        nested ? "py-2" : "py-2.5",
+        collapsed ? "justify-center" : "px-3",
+        active ? LIT : DIM,
+      )}
+    >
+      <NavIcon name={item.icon} className={cn("shrink-0", nested ? "size-4" : "size-5")} />
+      {/* Hidden from the eye when collapsed, still the link's name. */}
+      <span className={collapsed ? "sr-only" : "min-w-0"}>{label}</span>
+      {collapsed && pending > 0 ? (
+        <span className="absolute end-0.5 top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold tabular-nums text-white">
+          <Latin>{pending}</Latin>
+        </span>
+      ) : (
+        <PendingBadge count={pending} />
+      )}
+    </Link>
+  );
+
+  return collapsed ? <SideHint label={label}>{link}</SideHint> : link;
+}
+
+/**
+ * A parent and the pages under it.
+ *
+ * Open when it holds the page being looked at, until the person says
+ * otherwise. With the sidebar folded there is no room underneath, so the pages
+ * open in a menu beside the icon instead.
+ */
+function Group({
+  group,
+  activeHref,
+  collapsed,
+}: {
+  group: NavGroup;
+  activeHref: string | null;
+  collapsed: boolean;
+}) {
+  const t = useDictionary();
+  const direction = directionFor(useLanguage());
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const holdsActive = group.items.some((item) => item.href === activeHref);
+  const open = chosen ?? holdsActive;
+  const label = t.nav[group.labelKey];
+
+  if (collapsed) {
+    return (
+      <DropdownMenu dir={direction}>
+        <SideHint label={label}>
+          <DropdownMenuTrigger
+            aria-label={label}
+            className={cn(ROW, "w-full justify-center py-2.5", holdsActive ? LIT : DIM)}
+          >
+            <NavIcon name={group.icon} className="size-5 shrink-0" />
+          </DropdownMenuTrigger>
+        </SideHint>
+        <DropdownMenuContent
+          side={direction === "rtl" ? "left" : "right"}
+          align="start"
+          sideOffset={10}
+          className="min-w-52 rounded-xl"
+        >
+          <DropdownMenuLabel>{label}</DropdownMenuLabel>
+          {group.items.map((item) => (
+            <DropdownMenuItem key={item.href} asChild>
+              <Link
+                href={item.href}
+                aria-current={item.href === activeHref ? "page" : undefined}
+                className={cn(
+                  "cursor-pointer gap-3 py-2 font-semibold",
+                  item.href === activeHref && "bg-primary-soft text-primary",
+                )}
+              >
+                <NavIcon name={item.icon} className="size-4 shrink-0" />
+                {t.nav[item.labelKey]}
+              </Link>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setChosen(!open)}
+        aria-expanded={open}
+        className={cn(
+          ROW,
+          "w-full gap-2.5 px-3 py-2.5 text-start",
+          // Closed over the current page, the parent says where you are.
+          holdsActive && !open ? "bg-primary-soft text-primary" : DIM,
+          holdsActive && open && "text-foreground",
+        )}
+      >
+        <NavIcon name={group.icon} className="size-5 shrink-0" />
+        <span className="min-w-0 flex-1">{label}</span>
+        <ChevronDown
+          className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")}
+          aria-hidden
+        />
+      </button>
+      {open ? (
+        <div className="ms-5 mt-1 flex flex-col gap-0.5 border-s border-border ps-2">
+          {group.items.map((item) => (
+            <PageLink key={item.href} item={item} active={item.href === activeHref} nested />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function SidebarNav({
   sections,
   pendingApprovals = 0,
@@ -67,7 +225,7 @@ export function SidebarNav({
   /** Icons only, with each label as a hint. */
   collapsed?: boolean;
 }) {
-  const pathname = usePathname();
+  const activeHref = useActiveHref(sections);
   const t = useDictionary();
 
   return (
@@ -85,44 +243,24 @@ export function SidebarNav({
             </p>
           )}
           <div className="flex flex-col gap-1">
-            {section.items.map((item) => {
-              const active = isActive(pathname, item.href);
-              const label = t.nav[item.labelKey];
-              const pending = item.href === "/approvals" ? pendingApprovals : 0;
-              const link = (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "relative flex items-center gap-3 rounded-xl py-2.5 text-sm font-semibold transition-colors",
-                    collapsed ? "justify-center" : "px-3",
-                    active
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                  )}
-                >
-                  <NavIcon name={item.icon} className="size-5 shrink-0" />
-                  {/* Hidden from the eye when collapsed, still the link's name. */}
-                  <span className={collapsed ? "sr-only" : "min-w-0"}>{label}</span>
-                  {collapsed && pending > 0 ? (
-                    <span className="absolute end-0.5 top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold tabular-nums text-white">
-                      <Latin>{pending}</Latin>
-                    </span>
-                  ) : (
-                    <PendingBadge count={pending} />
-                  )}
-                </Link>
-              );
-
-              return collapsed ? (
-                <SideHint key={item.href} label={label}>
-                  {link}
-                </SideHint>
+            {section.items.map((entry) =>
+              "items" in entry ? (
+                <Group
+                  key={entry.labelKey}
+                  group={entry}
+                  activeHref={activeHref}
+                  collapsed={collapsed}
+                />
               ) : (
-                link
-              );
-            })}
+                <PageLink
+                  key={entry.href}
+                  item={entry}
+                  active={entry.href === activeHref}
+                  pending={entry.href === "/approvals" ? pendingApprovals : 0}
+                  collapsed={collapsed}
+                />
+              ),
+            )}
           </div>
         </div>
       ))}
@@ -177,7 +315,7 @@ export function AppSidebar({
       <aside
         className={cn(
           "sticky top-(--header-h) z-20 hidden h-[calc(100dvh-var(--header-h)-var(--ribbon-h))] shrink-0 flex-col self-start border-e border-border bg-card transition-[width] duration-200 lg:flex",
-          collapsed ? "w-[4.5rem]" : "w-64",
+          collapsed ? "w-[4.5rem]" : "w-72",
         )}
       >
         {/* Above the list rather than under it, so it never scrolls away. */}
@@ -214,11 +352,12 @@ export function MobileNav({
   const pathname = usePathname();
   const t = useDictionary();
   const [open, setOpen] = useState(false);
-  const all = sections.flatMap((s) => s.items);
+  const activeHref = useActiveHref(sections);
+  const all = pagesOf(sections);
   const primary = all.length > 5 ? all.slice(0, 4) : all;
   const hasMore = all.length > 5;
   const moreActive =
-    hasMore && !primary.some((item) => isActive(pathname, item.href)) && pathname !== "/";
+    hasMore && !primary.some((item) => item.href === activeHref) && pathname !== "/";
 
   useEffect(() => {
     if (!open) return;
@@ -274,7 +413,7 @@ export function MobileNav({
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 px-2 py-2 lg:hidden">
         <div className="flex items-stretch justify-around gap-1">
           {primary.map((item) => {
-            const active = isActive(pathname, item.href);
+            const active = item.href === activeHref;
             return (
               <Link
                 key={item.href}

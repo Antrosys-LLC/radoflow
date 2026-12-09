@@ -1,4 +1,4 @@
-import type { IconComponent } from "@/components/claude-icon";
+import type { IconComponent } from "@/components/icon-types";
 import { Latin } from "@/components/latin";
 import { cn } from "@/lib/utils";
 import type { AttendanceStatus } from "@/lib/payroll/types";

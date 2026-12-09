@@ -29,23 +29,24 @@ import { createClient } from "@/lib/supabase/server";
 import { clockTime, todayInPakistan } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
+import { SalaryBreakdown } from "./salary-breakdown";
+
 export const metadata: Metadata = {
-  title: { absolute: "Depth Attendance Logs | Rado Dyeing and Textile" },
-  description:
-    "Every day of every person: check-in, check-out, hours, overtime, pay and deductions.",
+  title: { absolute: "Attendance & Salary Breakdown | Rado Dyeing and Textile" },
+  description: "Each person's attendance, the rates their salary gives, and how their pay adds up.",
 };
 
 export const dynamic = "force-dynamic";
 
 /**
- * The Attendance Log, opened up one day at a time.
+ * Attendance and salary, worked through.
  *
- * The log's summary answers "what did the month come to". This answers the
- * question after it — "which day made that figure" — with one row per calendar
- * date for each person: in, out, hours, the duty and overtime they split into,
- * what that day paid and what lateness took off it. Then the person's totals,
- * and, when the range is exactly a pay period that has been run, the run's own
- * deductions (advances, loans, suit) and net.
+ * The Attendance Log answers "what did the month come to". This answers the
+ * question after it — "how is that figure made". For each person: what they
+ * attended, the rates their salary gives, the sum from those to what attendance
+ * earned, and, when the range is exactly a pay period that has been run, the
+ * run's own deductions (advances, loans, suit) and net. Under that, one row per
+ * calendar date: in, out, hours, duty, overtime, the day's pay and lateness.
  *
  * Priced by the payroll engine itself (`attendancePay`), one date at a time
  * for the rows and the whole range at once for the totals, so the totals are
@@ -87,6 +88,9 @@ interface Person {
   weekend_hourly_rate: number | null;
   holiday_hourly_rate: number | null;
   requires_attendance: boolean;
+  pay_class: string | null;
+  hourly_rate: number | null;
+  payroll_exempt: boolean | null;
   salary_from: string | null;
   left_on: string | null;
 }
@@ -331,9 +335,19 @@ export default async function DepthAttendanceLogPage({
     );
     const sum = (pick: (d: PricedDay) => number) =>
       roundMoney(priced.reduce((t, d) => t + pick(d), 0));
+    const withStatus = (...statuses: string[]) =>
+      priced.filter((d) => statuses.includes(d.row?.status ?? "")).length;
     return {
       person,
       priced,
+      attendance: {
+        attended: withStatus("present", "partial"),
+        absent: withStatus("absent"),
+        leave: withStatus("leave"),
+        lateDays: priced.filter((d) => d.lateMinutes > 0).length,
+        sundayDays: whole.sundayDays,
+      },
+      fixed: whole.fixed,
       totals: {
         days: whole.paidDays,
         hours: sum((d) => d.hours),
@@ -356,13 +370,13 @@ export default async function DepthAttendanceLogPage({
   });
   const grand = people.reduce(
     (g, p) => ({
-      hours: g.hours + p.totals.hours,
-      overtime: g.overtime + p.totals.overtime + p.totals.offHours,
-      earned: g.earned + p.totals.dayPay + p.totals.overtimePay + p.totals.offPay,
+      dayPay: g.dayPay + p.totals.dayPay,
+      extra: g.extra + p.totals.overtimePay + p.totals.offPay,
       late: g.late + p.totals.lateDeduction,
       total: g.total + p.totals.total,
+      net: g.net + Number(p.item?.net ?? 0),
     }),
-    { hours: 0, overtime: 0, earned: 0, late: 0, total: 0 },
+    { dayPay: 0, extra: 0, late: 0, total: 0, net: 0 },
   );
 
   const input =
@@ -373,8 +387,8 @@ export default async function DepthAttendanceLogPage({
       <Card className="p-4 sm:p-6">
         <SectionTitle
           icon={Layers}
-          title="Depth Attendance Logs"
-          subtitle="Every day of every person — check-in, check-out, hours, duty, overtime, what the day paid and what lateness took off — with totals"
+          title="Attendance & Salary Breakdown"
+          subtitle="Attendance, rates and the salary calculation for each person, with every day behind it"
           action={
             <Link
               href={`/attendance/logs?from=${from}&to=${to}`}
@@ -475,19 +489,31 @@ export default async function DepthAttendanceLogPage({
         <Card className="p-6 text-sm text-muted-foreground">Nobody matches.</Card>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-5">
-            <Tile label="People" value={String(people.length)} />
-            <Tile label="Hours" value={`${grand.hours.toFixed(2)} h`} />
-            <Tile label="Overtime + Sunday" value={`${grand.overtime.toFixed(2)} h`} />
+          <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            <Tile label="Day pay" value={rs(roundMoney(grand.dayPay))} />
+            <Tile label="Overtime + Sunday pay" value={rs(roundMoney(grand.extra))} />
             <Tile label="Late deductions" value={rs(roundMoney(grand.late))} />
-            <Tile label="Earned after lateness" value={rs(roundMoney(grand.total))} strong />
+            <Tile
+              label="Earned from attendance"
+              value={rs(roundMoney(grand.total))}
+              strong={!period}
+            />
+            <Tile
+              label="Net in pay run"
+              value={period ? rs(roundMoney(grand.net)) : "No run for these dates"}
+              strong={Boolean(period)}
+            />
           </div>
-          {people.map(({ person, priced, totals, sundayText, item }) => (
+          {people.length > 1 ? <Summary people={people} hasRun={Boolean(period)} /> : null}
+          {people.map(({ person, priced, attendance, fixed, totals, sundayText, item }) => (
             <PersonCard
               key={person.id}
               person={person}
               department={person.department_id ? (deptName.get(person.department_id) ?? "") : ""}
+              daysInMonth={daysInMonth}
               priced={priced}
+              attendance={attendance}
+              fixed={fixed}
               totals={totals}
               sundayText={sundayText}
               item={item}
@@ -523,9 +549,75 @@ function Tile({ label, value, strong }: { label: string; value: string; strong?:
   );
 }
 
+/** Several people at once: one line each, and the way down to their working. */
+function Summary({
+  people,
+  hasRun,
+}: {
+  people: {
+    person: Person;
+    attendance: { attended: number };
+    totals: Record<"dayPay" | "overtimePay" | "offPay" | "lateDeduction" | "total", number>;
+    item: { net: number } | null;
+  }[];
+  hasRun: boolean;
+}) {
+  const head = "px-3 py-2 text-right font-semibold whitespace-nowrap";
+  const cell = "px-3 py-1.5 text-right tabular-nums whitespace-nowrap";
+
+  return (
+    <Card className="overflow-x-auto p-3">
+      <table className="w-full text-xs">
+        <thead className="bg-secondary/60 text-muted-foreground">
+          <tr>
+            <th className="px-3 py-2 text-left font-semibold">Person</th>
+            <th className={head}>Days attended</th>
+            <th className={head}>Day pay</th>
+            <th className={head}>Overtime</th>
+            <th className={head}>Sunday / holiday</th>
+            <th className={head}>Late</th>
+            <th className={head}>Earned</th>
+            {hasRun ? <th className={head}>Net</th> : null}
+          </tr>
+        </thead>
+        <tbody>
+          {people.map(({ person, attendance, totals, item }) => (
+            <tr key={person.id} className="border-t border-border/60">
+              <td className="px-3 py-1.5 whitespace-nowrap">
+                <a href={`#person-${person.id}`} className="font-semibold hover:text-primary">
+                  <Latin>{person.full_name}</Latin>
+                </a>{" "}
+                <span className="text-muted-foreground">
+                  <Latin>{person.employee_code}</Latin>
+                </span>
+              </td>
+              <td className={cell}>{attendance.attended}</td>
+              <td className={cell}>{rs(totals.dayPay)}</td>
+              <td className={cell}>{rs(totals.overtimePay)}</td>
+              <td className={cell}>{rs(totals.offPay)}</td>
+              <td className={cn(cell, totals.lateDeduction > 0 && "text-red-600")}>
+                {totals.lateDeduction > 0 ? `− Rs ${money(totals.lateDeduction)}` : "—"}
+              </td>
+              <td className={cn(cell, "font-semibold")}>{rs(totals.total)}</td>
+              {hasRun ? (
+                <td className={cn(cell, "font-bold text-primary")}>
+                  {item ? `Rs ${money(Number(item.net))}` : "—"}
+                </td>
+              ) : null}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
+  );
+}
+
 function PersonCard({
   person,
   department,
+  daysInMonth,
+  attendance,
+  fixed,
   priced,
   totals,
   sundayText,
@@ -535,6 +627,15 @@ function PersonCard({
 }: {
   person: Person;
   department: string;
+  daysInMonth: number;
+  attendance: {
+    attended: number;
+    absent: number;
+    leave: number;
+    lateDays: number;
+    sundayDays: number;
+  };
+  fixed: boolean;
   priced: PricedDay[];
   totals: Record<
     | "days"
@@ -577,7 +678,7 @@ function PersonCard({
     : [];
 
   return (
-    <Card className="overflow-hidden">
+    <Card id={`person-${person.id}`} className="scroll-mt-24 overflow-hidden">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-3">
         <div>
           <span className="text-base font-bold">
@@ -593,6 +694,45 @@ function PersonCard({
           {person.worker_type === "contractor" ? " · contract firm (billed once)" : ""}
         </div>
       </div>
+      <SalaryBreakdown
+        person={person}
+        daysInMonth={daysInMonth}
+        attendance={{
+          ...attendance,
+          lateMinutes: totals.lateMinutes,
+          hours: totals.hours,
+          duty: totals.duty,
+          overtime: totals.overtime,
+          offHours: totals.offHours,
+        }}
+        pay={{
+          paidDays: totals.days,
+          dayPay: totals.dayPay,
+          overtimePay: totals.overtimePay,
+          offPay: totals.offPay,
+          lateDeduction: totals.lateDeduction,
+          total: totals.total,
+          fixed,
+          sundayPayText: sundayText.pay,
+        }}
+        run={
+          item
+            ? {
+                label: periodLabel,
+                gross: Number(item.gross),
+                tax: Number(item.tax ?? 0),
+                totalDeductions: Number(item.deductions) + Number(item.tax ?? 0),
+                net: Number(item.net),
+                extras,
+                deductions,
+                stale,
+              }
+            : null
+        }
+      />
+      <h3 className="px-4 pt-3 pb-2 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">
+        Day by day
+      </h3>
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead className="bg-secondary/60 text-muted-foreground">
@@ -688,38 +828,6 @@ function PersonCard({
           </tfoot>
         </table>
       </div>
-      {item ? (
-        <div className="flex flex-wrap gap-x-6 gap-y-1 border-t border-border px-4 py-3 text-sm">
-          <span className="text-muted-foreground">
-            Pay run{periodLabel ? ` · ${periodLabel}` : ""}:
-          </span>
-          {extras.map((l) => (
-            <span key={`${l.code}-${l.label}`}>
-              {l.label} + Rs {money(Number(l.amount))}
-            </span>
-          ))}
-          <span>
-            Gross <b>Rs {money(Number(item.gross))}</b>
-          </span>
-          {deductions.map((l) => (
-            <span key={`${l.code}-${l.label}`} className="text-red-600">
-              {l.label} − Rs {money(Number(l.amount))}
-            </span>
-          ))}
-          <span className="text-red-600">
-            All deductions − Rs {money(Number(item.deductions) + Number(item.tax ?? 0))}
-          </span>
-          <span>
-            Net <b className="text-primary">Rs {money(Number(item.net))}</b>
-          </span>
-          {stale ? (
-            <span className="w-full text-amber-700 dark:text-amber-400">
-              Attendance or salary changed after this pay run was calculated. Recalculate the run to
-              bring it up to date.
-            </span>
-          ) : null}
-        </div>
-      ) : null}
     </Card>
   );
 }

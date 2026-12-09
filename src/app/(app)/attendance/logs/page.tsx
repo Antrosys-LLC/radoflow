@@ -21,7 +21,6 @@ import {
   withoutCardDepartments,
 } from "@/lib/people/canteen-cards";
 import { matchesPerson } from "@/lib/people/match";
-import { AskAbout } from "@/components/assistant/ask-about";
 import { Card, SectionTitle } from "@/components/ui-kit";
 import { CorrectDayButton } from "./correct-day";
 import { requireAnyPermission } from "@/lib/auth/session";
@@ -443,14 +442,6 @@ export default async function AttendanceLogPage({
           subtitle={canSeeEveryone ? t.logs.subtitleAll : t.logs.subtitleMine}
           action={
             <div className="flex flex-wrap items-center gap-2">
-              <AskAbout
-                label={`${from} – ${to}`}
-                context={{
-                  surface: "attendance-log",
-                  subject: `${from} to ${to}`,
-                  facts: { from, to, people: visible.length, days: days.length },
-                }}
-              />
               <ExportButtons
                 kind="attendance"
                 label={t.logs.viewSummary}

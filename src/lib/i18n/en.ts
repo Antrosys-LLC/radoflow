@@ -22,22 +22,17 @@ const en = {
     salaries: "Salaries",
     // The three sidebar section headings, then one entry per module.
     workspace: "Workspace",
-    administration: "Administration",
-    antrosys: "Antrosys",
-    myRecords: "My Records",
     dashboard: "Dashboard",
-    ask: "Ask",
     attendance: "Attendance",
     checkInOut: "Check In / Out",
     attendanceLog: "Attendance Log",
-    depthAttendanceLog: "Depth Attendance Logs",
+    depthAttendanceLog: "Salary Breakdown",
     workingCalendar: "Working Calendar",
     devices: "Biometric Devices",
     liveFloor: "Live Floor",
     rates: "Pay Rates",
     gate: "Gate Register",
     canteen: "Canteen",
-    claudeSpend: "Claude Spend",
     canteenSettings: "Canteen Settings",
     approvals: "Approvals",
     reports: "Reports",
@@ -45,7 +40,12 @@ const en = {
     users: "User Accounts",
     roles: "Roles & Access",
     settings: "Settings",
+    profile: "Profile",
     signOut: "Sign out",
+    attendanceManagement: "Attendance Management",
+    gateManagement: "Gate Management",
+    canteenManagement: "Canteen Management",
+    finances: "Finances",
   },
   common: {
     save: "Save",
@@ -170,53 +170,6 @@ const en = {
     schemaBody:
       "Nothing is broken and nothing is lost. A pending database update has not been applied yet — ask Antrosys to run supabase/APPLY-PENDING.sql, and this screen will work.",
     backToDashboard: "Back to my dashboard",
-  },
-  /**
-   * What Claude costs the factory.
-   *
-   * Two sources side by side: Anthropic's own account statement, and this
-   * app's record of what it asked for. The per-second figure is the one most
-   * likely to be misread, so it says what it is averaged over — the cost
-   * endpoint reports by the day, and there is no per-second measurement to be
-   * had.
-   */
-  spend: {
-    title: "What Claude costs",
-    subtitle: "Taken from the Anthropic account itself, converted to rupees with the tax added",
-    perSecond: "A second",
-    averagedOver: "Averaged over {days} days",
-    today: "Today",
-    thisPeriod: "This period",
-    acrossDays: "Across {days} days",
-    sinceMidnight: "Estimated since midnight",
-    notConfigured: "No Anthropic admin key is set",
-    notConfiguredHint:
-      "Set ANTHROPIC_ADMIN_KEY on the host to read the account's own cost report. Create the key in the Anthropic Console under Settings, Admin API keys. Until then only this app's own tally below is available.",
-    refused: "Anthropic refused the request",
-    unreachable: "Could not reach Anthropic",
-    problemHint:
-      "The figures below are this app's own tally only, and cover nothing else billed to the same account.",
-    appTitle: "What this app asked for",
-    appSubtitle: "Counted here, per question — narrower than the account statement above",
-    appSpend: "Spent",
-    appCalls: "Questions answered",
-    // The ceiling, and what is left of it. Above the account statement on
-    // purpose: the statement is what has been spent, this is what may be, and
-    // it is the only figure here that changes what the app does.
-    budgetTitle: "This month's limit",
-    budgetHint:
-      "Every Ask button stops answering once the month reaches this. It resets on the first.",
-    budgetLeft: "{amount} left",
-    budgetSpent: "Nothing left this month",
-    budgetReached:
-      "The limit is reached. Nobody can ask a question until the first, or until the limit is raised below.",
-    limit: "Monthly limit (Rs)",
-    settingsTitle: "Rate and tax",
-    settingsHint:
-      "What one dollar costs in rupees, and the tax the bank adds. Both are used everywhere a dollar figure is shown in rupees.",
-    settingsReadOnly: "You can see these but not change them.",
-    rate: "Rupees to the dollar",
-    tax: "Tax (%)",
   },
   /**
    * Light, dark, or whatever the phone is set to.
@@ -471,18 +424,6 @@ const en = {
     choosePerson: "Choose a person",
     searchPerson: "Search a name or unique ID",
     noScoped: "No department or person days.",
-    suggestTitle: "Upcoming holidays",
-    suggestHint:
-      "Claude looks up Pakistan's gazetted holidays and the Islamic days that follow the moon, and suggests which to mark.",
-    suggest: "Suggest with Claude",
-    suggesting: "Looking up holidays…",
-    noSuggestions: "Nothing to suggest for the coming months.",
-    addToCalendar: "Add as holiday",
-    added: "On the calendar",
-    announced: "Announced",
-    expected: "Expected — depends on the moon",
-    suggestFailed: "Could not get suggestions.",
-    suggestCost: "This lookup cost {amount}.",
   },
   approvals: {
     waiting: "Waiting for you",
@@ -1366,99 +1307,6 @@ const en = {
     // Stands in for a terminal's name when a punch points at a device row this
     // screen did not load.
     terminalFallback: "Terminal",
-  },
-  /**
-   * Ask — the assistant's own screen, and the floating widget that carries the
-   * same conversation on to every other screen.
-   *
-   * **Two languages meet here and they are not the same language.** This group
-   * is the *interface* language: the headings, the input's placeholder, the
-   * effort dial, the cost readout, the voice confirmation. It follows the
-   * reader's profile setting, like every other screen.
-   *
-   * The three buttons at the top of the conversation choose the language the
-   * assistant *answers* in, one question at a time. They are named in their own
-   * scripts by `LANGUAGE_LABELS`, and the utterances that belong to that
-   * language — the preset questions and the greeting that invites one — live in
-   * `assistant-conversation.tsx` beside them, not here. Nothing in this group
-   * drives that selector, and it drives nothing here: a person asking for one
-   * answer in Urdu must not have their whole app flip.
-   */
-  ask: {
-    effortTitle: "Effort",
-    faster: "Faster",
-    smarter: "Smarter",
-    // The screen's heading is `nav.ask` — the name the sidebar already gives
-    // it. Only the line under it is this screen's own.
-    subtitle: "Attendance, leave and payroll — answered in plain language",
-    // The same line in the floating widget, where there is room for less.
-    // The assistant attached to one record, rather than the floating widget.
-    // "Ask Claude" names the thing doing the answering, which is what people
-    // on the floor already call it.
-    askClaude: "Ask Claude",
-    askAboutThis: "Ask Claude about this record",
-    askAboutGreeting: "Ask me anything about this — I can see what is on your screen.",
-    widgetSubtitle: "Attendance, leave and payroll",
-    // Labels for assistive technology on the widget's panel and its button.
-    panelLabel: "Ask the assistant",
-    openLabel: "Ask a question",
-    // Above the answer-language buttons. Added when this screen was
-    // translated: without it the row reads as an app-language switch, which is
-    // the one thing it is not.
-    answerLanguage: "Answer in",
-    commonQuestions: "Common questions",
-    thinking: "Thinking…",
-    placeholder: "Type your question…",
-    askByVoice: "Ask by voice",
-    stopListening: "Stop listening",
-    // The voice confirmation. Nothing spoken is sent until it is read back,
-    // because a misheard word cannot be proof-read afterwards.
-    heard: "Did you ask this?",
-    nothingHeard: "(nothing heard)",
-    retry: "Try again",
-    send: "Send",
-    // `{amount}` arrives already carrying "Rs" and its digits, the way the
-    // attendance log and the pay rates screen write money — the currency and
-    // the figure are one Latin run and are not split by a translation.
-    sessionCost: "This session: {amount}",
-    // The three failures a reader can act on. All three are toasts.
-    noAnswer: "Could not get an answer just now.",
-    unreachable: "Could not reach the assistant. Check your connection.",
-    notCaught: "Didn't catch that — try again, or type your question.",
-    /*
-     * The effort dial, keyed by the ladder's own values so the component can
-     * look each one up directly. `src/lib/assistant/models.ts` holds the order
-     * and the allowlist; the words are here, once, in each language.
-     *
-     * `short` is what the compact widget renders in place of `label`: five
-     * buttons at ~56px on a 360px phone, where three of the five full English
-     * labels overflow. `src/lib/i18n/index.test.ts` pins how long a `short`
-     * may be.
-     */
-    // The API route's own refusals, which reach the reader as a toast. The
-    // `error.message` a misconfigured key or a failed model call carries is
-    // passed through in English instead: it is developer-facing, and an
-    // invented sentence around one would hide what actually failed.
-    notSignedIn: "Not signed in.",
-    overBudget:
-      "The assistant has reached its spending limit for this month. Ask Antrosys to raise it, or wait until the first.",
-    notAllowed: "Not allowed to use the assistant.",
-    badRequest: "Invalid request body.",
-    emptyQuestion: "Ask a question first.",
-    questionTooLong: "That question is too long.",
-    notConfigured: "Assistant is not configured.",
-    couldNotAnswer: "The assistant could not answer that.",
-    // Stands in when the model returns nothing at all. This one is an *answer*
-    // — it is shown in the thread where an answer would be — so the route
-    // reads it in the answer language, not the interface language.
-    noAnswerText: "I couldn't work out an answer to that.",
-    effort: {
-      low: { label: "Fast", short: "Fast", hint: "A quick answer" },
-      medium: { label: "Balanced", short: "Mid", hint: "Between the two" },
-      high: { label: "Thorough", short: "Full", hint: "Default" },
-      xhigh: { label: "Deeper", short: "Deep", hint: "For hard questions" },
-      max: { label: "Maximum", short: "Max", hint: "Slowest and dearest" },
-    },
   },
   /**
    * What the factory did, at three zoom levels.

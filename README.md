@@ -105,9 +105,9 @@ src/
       devices/             ZKTeco terminals, [id] detail, enrolments
       payroll/             periods, runs, payslips
       rates/               pay rules and late-penalty ladders
-      reports/  assistant/  me/profile/  denied/
+      reports/  me/profile/  denied/
       admin/               users, roles, register digitisation
-    api/                   assistant, exports, health, device ingest
+    api/                   exports, health, device ingest
     iclock/                ADMS endpoints the terminals push to
   components/              app-shell, ui-kit, shadcn/ui
   hooks/  lib/  types/     shared hooks, domain logic, ambient types

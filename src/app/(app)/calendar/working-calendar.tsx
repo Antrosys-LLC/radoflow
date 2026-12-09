@@ -7,7 +7,6 @@ import { CalendarDays, CalendarPlus, Repeat, Save, Trash2, X } from "lucide-reac
 import { toast } from "sonner";
 
 import { ApproverPicker } from "@/components/approver-picker";
-import { AskAbout } from "@/components/assistant/ask-about";
 import { Fill } from "@/components/fill";
 import { useDictionary } from "@/components/language-provider";
 import { Latin } from "@/components/latin";
@@ -21,7 +20,6 @@ import {
   setWeekdayWorking,
   type CalendarResult,
 } from "./actions";
-import { HolidaySuggestions } from "./holiday-suggestions";
 import {
   ScopedDays,
   type CalendarPerson,
@@ -122,7 +120,6 @@ export function WorkingCalendar({
   weekdays,
   days,
   canManage,
-  canAskClaude,
   overrides,
   departments,
   people,
@@ -131,8 +128,6 @@ export function WorkingCalendar({
   weekdays: WeekdayRow[];
   days: CalendarDayRow[];
   canManage: boolean;
-  /** Leadership, who may spend on a Claude lookup. */
-  canAskClaude: boolean;
   overrides: OverrideRow[];
   departments: DepartmentOption[];
   people: CalendarPerson[];
@@ -214,18 +209,6 @@ export function WorkingCalendar({
           subtitle={t.calendar.exceptionsHint}
           action={
             <div className="flex flex-wrap items-center gap-2">
-              <AskAbout
-                context={{
-                  surface: "calendar",
-                  subject: t.calendar.exceptions,
-                  facts: {
-                    workingWeekdays: WEEKDAY_KEYS.filter(
-                      (_key, weekday) => pattern.get(weekday) ?? true,
-                    ).join(", "),
-                    datedChanges: exceptions.length,
-                  },
-                }}
-              />
               {canManage ? (
                 <button
                   type="button"
@@ -295,15 +278,6 @@ export function WorkingCalendar({
         people={people}
         overrides={overrides}
       />
-
-      {canAskClaude ? (
-        <HolidaySuggestions
-          siteId={siteId}
-          approverId={approverId}
-          canManage={canManage}
-          existingDays={exceptions.map((row) => row.day)}
-        />
-      ) : null}
 
       {adding || editing ? (
         <ExceptionDialog

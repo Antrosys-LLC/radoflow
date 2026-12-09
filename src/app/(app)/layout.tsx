@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
 
 import { AppShell } from "@/components/app-shell";
-import { CapabilitiesProvider } from "@/components/capabilities";
 import { LanguageProvider } from "@/components/language-provider";
 import { cookies } from "next/headers";
 
 import { requireSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { canUseAssistant } from "@/lib/auth/antrosys";
 import { isSidebarCollapsed, SIDEBAR_COOKIE } from "@/lib/sidebar";
 import { resolveThemeChoice, THEME_COOKIE } from "@/lib/theme";
 
@@ -54,16 +52,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
    */
   return (
     <LanguageProvider language={session.profile.language}>
-      <CapabilitiesProvider value={{ assistant: canUseAssistant(session) }}>
-        <AppShell
-          session={session}
-          theme={theme}
-          sidebarCollapsed={sidebarCollapsed}
-          pendingApprovals={pendingApprovals ?? 0}
-        >
-          {children}
-        </AppShell>
-      </CapabilitiesProvider>
+      <AppShell
+        session={session}
+        theme={theme}
+        sidebarCollapsed={sidebarCollapsed}
+        pendingApprovals={pendingApprovals ?? 0}
+      >
+        {children}
+      </AppShell>
     </LanguageProvider>
   );
 }

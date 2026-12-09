@@ -14,7 +14,6 @@ import { Banknote, Eye, KeyRound, Pencil, Plus, Search, Trash2, UserPlus, X } fr
 import { toast } from "sonner";
 
 import { ApproverPicker } from "@/components/approver-picker";
-import { AskAbout } from "@/components/assistant/ask-about";
 import { CnicInput, PasswordInput } from "@/components/credential-inputs";
 import { BulkBar } from "./bulk-bar";
 import { Fill } from "@/components/fill";
@@ -578,31 +577,6 @@ function UserCard({
           {t.users.payAndDuty}
         </button>
 
-        {/* Attached to the person rather than to a screen: "how many days was
-            he absent last month" is a question about him, and the assistant
-            can go and look once it knows which "him". */}
-        <AskAbout
-          variant="icon"
-          label={user.full_name}
-          context={{
-            surface: "person",
-            subject: `${user.full_name} (${user.employee_code})`,
-            facts: {
-              employeeCode: user.employee_code,
-              role: user.roleName,
-              status: user.status,
-              paidAs: user.workerType,
-              payClass: user.payClass,
-              monthlySalaryRs: user.monthlySalary,
-              hourlyRateRs: user.hourlyRate,
-              dutyHours: user.dutyHours,
-              sundayPolicy: user.sundayPolicy,
-              earnsOvertime: user.overtimeEligible,
-              attendanceKept: user.requiresAttendance,
-            },
-          }}
-        />
-
         {canAdminister ? <PasswordReset userId={user.id} name={user.full_name} /> : null}
 
         {canAdminister ? (
@@ -1118,8 +1092,8 @@ function AddUserDialog({
                 />
                 {suggestion ? (
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Usual salary for this designation: Rs{" "}
-                    {suggestion.toLocaleString("en-PK")}. You can change it.
+                    Usual salary for this designation: Rs {suggestion.toLocaleString("en-PK")}. You
+                    can change it.
                   </p>
                 ) : null}
               </Field>
@@ -1416,9 +1390,8 @@ function EditProfileDialog({
               />
               {designationHint ? (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Usual salary for this designation: Rs{" "}
-                  {designationHint.toLocaleString("en-PK")}. Salary is not changed here; use
-                  Pay to update it.
+                  Usual salary for this designation: Rs {designationHint.toLocaleString("en-PK")}.
+                  Salary is not changed here; use Pay to update it.
                 </p>
               ) : null}
             </Field>

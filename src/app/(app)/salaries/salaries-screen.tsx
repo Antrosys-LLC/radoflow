@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/accordion";
 import { useDictionary } from "@/components/language-provider";
 import { Latin } from "@/components/latin";
-import type { IconComponent } from "@/components/claude-icon";
+import type { IconComponent } from "@/components/icon-types";
 import { Card, SectionTitle } from "@/components/ui-kit";
 import { planLoan } from "@/lib/payroll/ledger";
 import { formatDate, formatPKR } from "@/lib/time";

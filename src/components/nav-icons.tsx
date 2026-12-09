@@ -4,16 +4,19 @@ import {
   Activity,
   CalendarClock,
   CalendarRange,
+  CalendarCheck2,
   ChartColumn,
   ChefHat,
-  CircleDollarSign,
   ClipboardCheck,
   ClipboardList,
   Coins,
+  CookingPot,
   DoorOpen,
+  Fence,
   Fingerprint,
   HandCoins,
   History,
+  Landmark,
   Layers,
   LayoutDashboard,
   LogIn,
@@ -26,7 +29,7 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { ClaudeIcon, type IconComponent } from "@/components/claude-icon";
+import type { IconComponent } from "@/components/icon-types";
 
 /**
  * Icon registry for the navigation.
@@ -41,7 +44,6 @@ import { ClaudeIcon, type IconComponent } from "@/components/claude-icon";
  */
 export const NAV_ICONS = {
   dashboard: LayoutDashboard,
-  assistant: ClaudeIcon,
   attendance: CalendarClock,
   checkInOut: LogIn,
   attendanceLog: ClipboardList,
@@ -60,10 +62,13 @@ export const NAV_ICONS = {
   canteen: UtensilsCrossed,
   canteenHistory: History,
   canteenSettings: ChefHat,
-  claudeSpend: CircleDollarSign,
   users: UserCog,
   settings: Settings2,
   profile: UserCircle,
+  attendanceManagement: CalendarCheck2,
+  gateManagement: Fence,
+  canteenManagement: CookingPot,
+  finances: Landmark,
 } as const satisfies Record<string, IconComponent>;
 
 export type NavIconName = keyof typeof NAV_ICONS;

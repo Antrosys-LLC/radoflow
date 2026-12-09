@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { canUseAssistant } from "@/lib/auth/antrosys";
 import { requireAnyPermission } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { todayInPakistan } from "@/lib/time";
@@ -94,7 +93,6 @@ export default async function CalendarPage() {
       weekdays={weekdays}
       days={days}
       canManage={canManage}
-      canAskClaude={canUseAssistant(session)}
       overrides={(overrideRows ?? []).map((row) => ({
         id: row.id,
         siteId: row.site_id,

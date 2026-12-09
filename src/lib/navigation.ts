@@ -1,5 +1,5 @@
 import type { NavIconName } from "@/components/nav-icons";
-import { canUseAssistant, isAntrosys, isCLevel } from "@/lib/auth/antrosys";
+import { isCLevel } from "@/lib/auth/antrosys";
 import type { Session } from "@/lib/auth/session";
 import type { Dictionary } from "@/lib/i18n";
 
@@ -42,9 +42,18 @@ export interface NavItem {
   description?: string;
 }
 
+/** A parent in the menu that opens onto its pages. It has no page of its own. */
+export interface NavGroup {
+  labelKey: NavLabelKey;
+  icon: NavIconName;
+  items: readonly NavItem[];
+}
+
+export type NavEntry = NavItem | NavGroup;
+
 export interface NavSection {
   titleKey: NavLabelKey;
-  items: readonly NavItem[];
+  items: readonly NavEntry[];
 }
 
 /**
@@ -52,7 +61,7 @@ export interface NavSection {
  * is worse than a missing one — it reads as a broken system rather than an
  * unfinished one. Entries are added here as each module lands.
  */
-const WORK_MODULES: readonly NavItem[] = [
+const WORK_MENU: readonly NavEntry[] = [
   {
     href: "/",
     labelKey: "dashboard",
@@ -61,90 +70,119 @@ const WORK_MODULES: readonly NavItem[] = [
     description: "Your day at a glance",
   },
   {
-    href: "/assistant",
-    labelKey: "ask",
-    icon: "assistant",
-    // Empty, because permissions cannot express this: the gate is the role.
-    // `navigationFor` filters it on canUseAssistant below.
-    requires: [],
-    description: "Ask a question, by voice or text — Urdu, Roman Urdu or English",
+    labelKey: "attendanceManagement",
+    icon: "attendanceManagement",
+    items: [
+      {
+        href: "/attendance",
+        labelKey: "attendance",
+        icon: "attendance",
+        requires: ["attendance.view", "attendance.view.all"],
+        description: "Daily attendance and corrections",
+      },
+      {
+        href: "/attendance/register",
+        labelKey: "checkInOut",
+        icon: "checkInOut",
+        requires: ["attendance.view", "attendance.view.all"],
+        description: "Who came in today, and when",
+      },
+      {
+        href: "/attendance/logs",
+        labelKey: "attendanceLog",
+        icon: "attendanceLog",
+        requires: ["attendance.view", "attendance.view.all"],
+        description: "Punches, hours and what they pay",
+      },
+      {
+        href: "/attendance/depth",
+        labelKey: "depthAttendanceLog",
+        icon: "depthAttendanceLog",
+        requires: ["attendance.view", "attendance.view.all"],
+        description: "Every day of every person: in, out, overtime, pay and deductions",
+      },
+      {
+        href: "/devices/live",
+        labelKey: "liveFloor",
+        icon: "liveFloor",
+        requires: ["devices.view", "devices.manage"],
+        description: "Check-ins and check-outs as they happen",
+      },
+      {
+        href: "/calendar",
+        labelKey: "workingCalendar",
+        icon: "calendar",
+        requires: ["calendar.manage", "attendance.view", "attendance.view.all"],
+        description: "Which days the factory works, and this Sunday's exception",
+      },
+    ],
   },
   {
-    href: "/attendance",
-    labelKey: "attendance",
-    icon: "attendance",
-    requires: ["attendance.view", "attendance.view.all"],
-    description: "Daily attendance and corrections",
+    labelKey: "gateManagement",
+    icon: "gateManagement",
+    items: [
+      {
+        href: "/gate",
+        labelKey: "gate",
+        icon: "gate",
+        requires: ["gate.log", "gate.view", "gate.manage"],
+        description: "Who and what came through the gate, and when",
+      },
+    ],
   },
   {
-    href: "/attendance/register",
-    labelKey: "checkInOut",
-    icon: "checkInOut",
-    requires: ["attendance.view", "attendance.view.all"],
-    description: "Who came in today, and when",
+    labelKey: "canteenManagement",
+    icon: "canteenManagement",
+    items: [
+      {
+        href: "/canteen",
+        labelKey: "canteen",
+        icon: "canteen",
+        requires: ["canteen.serve", "canteen.view"],
+        description: "The serving counter, and who has eaten",
+      },
+      {
+        href: "/canteen/history",
+        labelKey: "canteenHistory",
+        icon: "canteenHistory",
+        requires: ["canteen.view"],
+        description: "Every meal served, and what it came to",
+      },
+      {
+        href: "/canteen/settings",
+        labelKey: "canteenSettings",
+        icon: "canteenSettings",
+        requires: ["canteen.manage"],
+        description: "Serving times, and which terminals scan for meals",
+      },
+    ],
   },
   {
-    href: "/attendance/logs",
-    labelKey: "attendanceLog",
-    icon: "attendanceLog",
-    requires: ["attendance.view", "attendance.view.all"],
-    description: "Punches, hours and what they pay",
-  },
-  {
-    href: "/attendance/depth",
-    labelKey: "depthAttendanceLog",
-    icon: "depthAttendanceLog",
-    requires: ["attendance.view", "attendance.view.all"],
-    description: "Every day of every person: in, out, overtime, pay and deductions",
-  },
-  {
-    href: "/calendar",
-    labelKey: "workingCalendar",
-    icon: "calendar",
-    requires: ["calendar.manage", "attendance.view", "attendance.view.all"],
-    description: "Which days the factory works, and this Sunday's exception",
-  },
-  {
-    href: "/devices",
-    labelKey: "devices",
-    icon: "devices",
-    requires: ["devices.view", "devices.manage"],
-    description: "ZKTeco K50 terminals",
-  },
-  {
-    href: "/devices/live",
-    labelKey: "liveFloor",
-    icon: "liveFloor",
-    requires: ["devices.view", "devices.manage"],
-    description: "Check-ins and check-outs as they happen",
-  },
-  {
-    href: "/rates",
-    labelKey: "rates",
-    icon: "rates",
-    requires: ["rates.view", "rates.manage"],
-    description: "Overtime, weekend and late-arrival rules",
-  },
-  {
-    href: "/gate",
-    labelKey: "gate",
-    icon: "gate",
-    requires: ["gate.log", "gate.view", "gate.manage"],
-    description: "Who and what came through the gate, and when",
-  },
-  {
-    href: "/canteen",
-    labelKey: "canteen",
-    icon: "canteen",
-    requires: ["canteen.serve", "canteen.view"],
-    description: "The serving counter, and who has eaten",
-  },
-  {
-    href: "/canteen/history",
-    labelKey: "canteenHistory",
-    icon: "canteenHistory",
-    requires: ["canteen.view"],
-    description: "Every meal served, and what it came to",
+    labelKey: "finances",
+    icon: "finances",
+    items: [
+      {
+        href: "/payroll",
+        labelKey: "payroll",
+        icon: "payroll",
+        requires: ["payroll.view", "payroll.run"],
+        description: "Pay runs and payslips",
+      },
+      {
+        href: "/rates",
+        labelKey: "rates",
+        icon: "rates",
+        requires: ["rates.view", "rates.manage"],
+        description: "Overtime, weekend and late-arrival rules",
+      },
+      {
+        href: "/salaries",
+        labelKey: "salaries",
+        icon: "salaries",
+        requires: ["payroll.view", "payroll.pay", "payroll.run"],
+        description: "Salaries handed over, advances, deductions and loans",
+      },
+    ],
   },
   {
     href: "/approvals",
@@ -162,46 +200,20 @@ const WORK_MODULES: readonly NavItem[] = [
     requires: ["reports.view"],
     description: "Attendance and pay across the factory",
   },
-  {
-    href: "/payroll",
-    labelKey: "payroll",
-    icon: "payroll",
-    requires: ["payroll.view", "payroll.run"],
-    description: "Pay runs and payslips",
-  },
-  {
-    href: "/salaries",
-    labelKey: "salaries",
-    icon: "salaries",
-    requires: ["payroll.view", "payroll.pay", "payroll.run"],
-    description: "Salaries handed over, advances, deductions and loans",
-  },
 ];
 
 /**
- * Antrosys's own. Not the factory's — what the *system* costs to run, which is
- * an Antrosys operating figure and belongs in front of nobody else.
+ * The Settings control panel, in the order the office asked for. Profile is
+ * everybody's; the rest appear for whoever holds the permission.
  */
-const ANTROSYS_MODULES: readonly NavItem[] = [
+const SETTINGS_MODULES: readonly NavItem[] = [
+  { href: "/me/settings", labelKey: "profile", icon: "profile", requires: [] },
   {
-    href: "/admin/claude-spend",
-    labelKey: "claudeSpend",
-    icon: "claudeSpend",
-    // Empty, because permissions cannot express this: the CEO holds every one
-    // of them. `navigationFor` filters this list on the role instead.
-    requires: [],
-    description: "What the assistant costs, in rupees",
-  },
-];
-
-/** Governance — the Admin/CEO control surface. */
-const GOVERNANCE_MODULES: readonly NavItem[] = [
-  {
-    href: "/admin/users",
-    labelKey: "users",
-    icon: "users",
-    requires: ["people.manage"],
-    description: "Add users and grant individual access",
+    href: "/devices",
+    labelKey: "devices",
+    icon: "devices",
+    requires: ["devices.view", "devices.manage"],
+    description: "ZKTeco K50 terminals",
   },
   {
     href: "/admin/roles",
@@ -211,21 +223,26 @@ const GOVERNANCE_MODULES: readonly NavItem[] = [
     description: "Create roles and choose what each can do",
   },
   {
-    href: "/canteen/settings",
-    labelKey: "canteenSettings",
-    icon: "canteenSettings",
-    requires: ["canteen.manage"],
-    description: "Serving times, and which terminals scan for meals",
+    href: "/admin/users",
+    labelKey: "users",
+    icon: "users",
+    requires: ["people.manage"],
+    description: "Add users and grant individual access",
   },
 ];
 
-/**
- * Self-service. Everyone gets these regardless of role — the CEO still has
- * their own payslip to read.
- */
-const SELF_MODULES: readonly NavItem[] = [
-  { href: "/me/settings", labelKey: "settings", icon: "settings", requires: [] },
-];
+/** The one sidebar entry that opens the panel. Everyone has it. */
+const SETTINGS_ENTRY: NavItem = {
+  href: "/me/settings",
+  labelKey: "settings",
+  icon: "settings",
+  requires: [],
+};
+
+/** The panel's tiles for this user. */
+export function settingsFor(session: Session | null): NavItem[] {
+  return visible(SETTINGS_MODULES, session);
+}
 
 function visible(items: readonly NavItem[], session: Session | null): NavItem[] {
   return items.filter(
@@ -233,32 +250,15 @@ function visible(items: readonly NavItem[], session: Session | null): NavItem[] 
   );
 }
 
-/** The menu for this user, with empty sections dropped. */
+/** The menu for this user. A parent with nothing under it is dropped. */
 export function navigationFor(session: Session | null): NavSection[] {
-  const sections: NavSection[] = [
-    {
-      titleKey: "workspace",
-      items: visible(WORK_MODULES, session).filter(
-        // Ask is role-gated, not permission-gated — every question costs money
-        // against a monthly ceiling. See lib/auth/antrosys.ts.
-        (item) => item.href !== "/assistant" || canUseAssistant(session),
-      ),
-    },
-    {
-      titleKey: "administration",
-      items: [
-        ...visible(GOVERNANCE_MODULES, session),
-        // C-Level sees what the assistant costs against its monthly limit —
-        // not Antrosys's account statement or its rate settings.
-        ...(isCLevel(session) && !isAntrosys(session) ? ANTROSYS_MODULES : []),
-      ],
-    },
-    // Filtered on the role, not on a permission — see ANTROSYS_MODULES.
-    { titleKey: "antrosys", items: isAntrosys(session) ? [...ANTROSYS_MODULES] : [] },
-    { titleKey: "myRecords", items: visible(SELF_MODULES, session) },
-  ];
+  const entries = WORK_MENU.flatMap((entry): NavEntry[] => {
+    if (!("items" in entry)) return visible([entry], session);
+    const items = visible(entry.items, session);
+    return items.length > 0 ? [{ ...entry, items }] : [];
+  });
 
-  return sections.filter((section) => section.items.length > 0);
+  return [{ titleKey: "workspace", items: [...entries, SETTINGS_ENTRY] }];
 }
 
 /**

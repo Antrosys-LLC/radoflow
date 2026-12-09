@@ -2,17 +2,16 @@ import Link from "next/link";
 import { CreditCard, Fingerprint, KeyRound, ScanFace } from "lucide-react";
 
 import { AntrosysRibbon, showsAntrosysRibbon } from "@/components/antrosys-ribbon";
-import { AssistantWidget } from "@/components/assistant/assistant-widget";
 import { Fill } from "@/components/fill";
 import { LanguageSwitch } from "@/components/language-switch";
 import { Latin } from "@/components/latin";
 import { ClockAndDate } from "@/components/clock-and-date";
 import { ProfileMenu } from "@/components/profile-menu";
+import { SettingsPanel } from "@/components/settings-panel";
 import { AppSidebar, MobileNav } from "@/components/sidebar-nav";
 import { ThemeSwitch } from "@/components/theme-switch";
-import { canUseAssistant } from "@/lib/auth/antrosys";
 import { dictionaryFor } from "@/lib/i18n";
-import { navigationFor } from "@/lib/navigation";
+import { navigationFor, settingsFor } from "@/lib/navigation";
 import type { Session } from "@/lib/auth/session";
 import type { ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
@@ -43,9 +42,6 @@ export function AppShell({
   const t = dictionaryFor(session.profile.language);
   const sections = navigationFor(session);
   const showRibbon = showsAntrosysRibbon(session);
-  // Same gate as the /assistant page and the API route, so the button is
-  // never rendered for somebody whose question would be refused anyway.
-  const showAssistant = canUseAssistant(session);
 
   return (
     /*
@@ -140,29 +136,20 @@ export function AppShell({
 
         {/* On a phone the strip is in the flow and carries its own clearance
             above the bottom bar; without it the page has to clear that bar. On
-            a laptop the page clears the pinned strip and the Ask button. */}
+            a laptop the page clears the pinned strip. */}
         <main
           className={cn(
             "min-w-0 flex-1 px-3 pt-4 sm:px-5 lg:px-6 lg:pt-6",
             showRibbon ? "pb-5" : "pb-24",
-            showAssistant
-              ? "lg:pb-[calc(var(--ribbon-h)+5rem)]"
-              : "lg:pb-[calc(var(--ribbon-h)+1.5rem)]",
+            "lg:pb-[calc(var(--ribbon-h)+1.5rem)]",
           )}
         >
-          {children}
+          <SettingsPanel items={settingsFor(session)}>{children}</SettingsPanel>
         </main>
       </div>
 
       {showRibbon ? <AntrosysRibbon /> : null}
       <MobileNav sections={sections} pendingApprovals={pendingApprovals} />
-
-      {showAssistant ? (
-        <AssistantWidget
-          firstName={session.profile.fullName.split(" ")[0] ?? t.common.nameFallback}
-          hasRibbon={showRibbon}
-        />
-      ) : null}
     </div>
   );
 }

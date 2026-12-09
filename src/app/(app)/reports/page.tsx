@@ -15,7 +15,6 @@ import {
   type ScatterPoint,
   type Slice,
 } from "@/components/charts";
-import { AskAbout } from "@/components/assistant/ask-about";
 import { Fill } from "@/components/fill";
 import { Latin } from "@/components/latin";
 import { Card, SectionTitle } from "@/components/ui-kit";
@@ -373,24 +372,6 @@ export default async function ReportsPage({
           subtitle={<Fill template={t.reports.periodHint} values={{ from, to }} />}
           action={
             <div className="flex flex-wrap items-center gap-2">
-              {/* The headline figures, handed over with the question. Asking
-                  "why is overtime up" against a screen the assistant cannot
-                  see was the gap this closes. */}
-              <AskAbout
-                label={`${scopeLabel} · ${from} – ${to}`}
-                context={{
-                  surface: "reports",
-                  subject: `${scopeLabel}, ${from} to ${to}`,
-                  facts: {
-                    people: people.length,
-                    withAttendance: attended,
-                    workingDays: factory.workingDays,
-                    dutyHours: Math.round(factory.duty * 10) / 10,
-                    overtimeHours: Math.round(factory.overtime * 10) / 10,
-                    earnedRs: Math.round(factory.earned),
-                  },
-                }}
-              />
               <ReportsDownload
                 from={from}
                 to={to}

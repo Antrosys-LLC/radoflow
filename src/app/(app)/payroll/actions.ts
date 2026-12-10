@@ -120,6 +120,12 @@ export async function runPeriod(periodId: string): Promise<PayrollResultMessage>
             .map((s) => s.name)
             .join(", ")}.`
         : "";
+    const keptNote =
+      summary.kept.length > 0
+        ? ` ${summary.kept.length} already approved or paid, left as they were: ${summary.kept
+            .map((k) => k.name)
+            .join(", ")}.`
+        : "";
 
     // Best-effort: explains what excessHours and the other anomaly checks
     // already found, in plain language, and writes it onto each flagged
@@ -145,7 +151,7 @@ export async function runPeriod(periodId: string): Promise<PayrollResultMessage>
 
     return {
       ok: true,
-      message: `Calculated ${summary.headcount} employee(s). Net payable ${formatPKR(summary.net)}.${skippedNote}${flaggedNote}`,
+      message: `Calculated ${summary.headcount} employee(s). Net payable ${formatPKR(summary.net)}.${keptNote}${skippedNote}${flaggedNote}`,
     };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : String(error) };

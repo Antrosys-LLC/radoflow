@@ -96,6 +96,11 @@ Rules worth knowing before editing:
   department-wide tool and ignores the sheet's per-person rule.
 - **A pay run is priced at the salary a profile held when it ran.** Changing a
   salary does not move an existing run; recalculate it.
+- **An approved or paid payslip is never repriced.** Recalculating a period
+  skips anybody whose `payroll_items` row is `approved`, `paid` or has
+  `paid_at` — figures, status, note and loan installments stay as they were,
+  and their stored totals are counted in the period's (`kept` in
+  `RunSummary`). To reprice one, set it back to `review` first.
 - **Every read over the whole factory is batched** (`selectInBatches` /
   `selectAllInBatches`). A single `.in()` over four hundred ids is refused by
   PostgREST and comes back as no rows — which is how every download once

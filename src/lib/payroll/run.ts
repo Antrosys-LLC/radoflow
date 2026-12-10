@@ -44,6 +44,11 @@ export interface RunSummary {
    * means a human should check the listed dates before approving this run.
    */
   flagged: { name: string; hours: number; dates: string[] }[];
+  /**
+   * People whose payslip was already approved or paid, left exactly as it was:
+   * not repriced, not set back to review, their loan installments untouched.
+   */
+  kept: { name: string; status: string }[];
 }
 
 /** The columns the attendance read asks for, as they come back. */
@@ -324,6 +329,38 @@ export async function runPayrollForPeriod(periodId: string): Promise<RunSummary>
   }
   const monthStart = `${period.period_start.slice(0, 7)}-01`;
 
+  /*
+   * Payslips somebody has already approved or paid are a decision, not a draft.
+   * A re-run leaves them exactly as they stand — figures, status, note and
+   * loan installments — and counts their stored totals in the period's. Before
+   * this, a re-run set every payslip back to review and repriced it, so an
+   * approval quietly disappeared the next time anyone pressed Calculate.
+   */
+  const settledItems = await selectAllInBatches<{
+    profile_id: string;
+    status: string;
+    paid_at: string | null;
+    gross: number | string;
+    deductions: number | string;
+    tax: number | string;
+    net: number | string;
+  }>(
+    staff.map((s) => s.id),
+    (ids, first, last) =>
+      supabase
+        .from("payroll_items")
+        .select("profile_id, status, paid_at, gross, deductions, tax, net")
+        .eq("period_id", period.id)
+        .in("profile_id", ids)
+        .or("status.in.(approved,paid),paid_at.not.is.null")
+        .order("profile_id")
+        .range(first, last),
+    "Could not read the payslips already approved",
+  );
+  const settled = new Map(settledItems.map((item) => [item.profile_id, item]));
+  const kept: RunSummary["kept"] = [];
+  const keptTotals = { headcount: 0, gross: 0, deductions: 0, tax: 0, net: 0 };
+
   // The off days of everybody paid for them, including the ones they stayed home.
   const offDates = await readOffDates(supabase, staff, period.period_start, period.period_end);
 
@@ -334,6 +371,17 @@ export async function runPayrollForPeriod(periodId: string): Promise<RunSummary>
      * list is for people who should have been paid and could not be — so
      * neither is reported there.
      */
+    const settledItem = settled.get(person.id);
+    if (settledItem) {
+      kept.push({ name: person.full_name, status: settledItem.paid_at ? "paid" : settledItem.status });
+      keptTotals.headcount += 1;
+      keptTotals.gross = roundMoney(keptTotals.gross + Number(settledItem.gross));
+      keptTotals.deductions = roundMoney(keptTotals.deductions + Number(settledItem.deductions));
+      keptTotals.tax = roundMoney(keptTotals.tax + Number(settledItem.tax));
+      keptTotals.net = roundMoney(keptTotals.net + Number(settledItem.net));
+      continue;
+    }
+
     if (person.worker_type === "contractor" || person.payroll_exempt) {
       excludedIds.push(person.id);
       continue;
@@ -571,7 +619,14 @@ export async function runPayrollForPeriod(periodId: string): Promise<RunSummary>
     if (error) throw new Error(`Could not save contract lines: ${error.message}`);
   }
 
-  const totals = summarisePayroll(results);
+  const calculated = summarisePayroll(results);
+  const totals = {
+    headcount: calculated.headcount + keptTotals.headcount,
+    gross: roundMoney(calculated.gross + keptTotals.gross),
+    deductions: roundMoney(calculated.deductions + keptTotals.deductions),
+    tax: roundMoney(calculated.tax + keptTotals.tax),
+    net: roundMoney(calculated.net + keptTotals.net),
+  };
 
   await supabase
     .from("payroll_periods")
@@ -597,6 +652,7 @@ export async function runPayrollForPeriod(periodId: string): Promise<RunSummary>
     net: roundMoney(totals.net + contractTotal),
     skipped,
     flagged,
+    kept,
   };
 }
 

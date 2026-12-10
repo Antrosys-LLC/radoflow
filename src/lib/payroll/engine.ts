@@ -189,7 +189,7 @@ function flaggedDaysOf(
  * monthly supervisor who works a Sunday shift is still paid for it.
  */
 export function calculatePayroll(input: PayrollInput): PayrollResult {
-  const { employee, rule, days, components = [], latePenaltyTiers = [] } = input;
+  const { employee, rule, components = [], latePenaltyTiers = [] } = input;
 
   /*
    * A contract firm is billed once for the whole department, so pricing one of
@@ -209,6 +209,19 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
 
   const dutyHours = employee.dutyHours ?? rule.standardHoursPerDay;
 
+  /*
+   * A fixed salary with no overtime is the whole arrangement: the month's
+   * salary and nothing calculated from attendance — no Sunday, overtime,
+   * holiday, second duty or lateness (the office's decision, 2026-12-10; the
+   * imam, the GM). Their punches are still recorded and counted, never priced.
+   * A fixed salary that does earn overtime (Shahid Hussain) keeps the extras.
+   */
+  const salaryOnly =
+    employee.payClass === "monthly" &&
+    !employee.requiresAttendance &&
+    employee.overtimeEligible === false;
+  const days = salaryOnly ? [] : input.days;
+
   const terms = {
     overtimeEligible: employee.overtimeEligible ?? true,
     sundayPolicy: employee.sundayPolicy ?? ("off" as const),
@@ -216,7 +229,7 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   };
 
   const hours: HourBuckets = accumulateHours(days, rule, dutyHours, terms);
-  const counts = countDays(days);
+  const counts = countDays(input.days);
   // A fixed salary already covers every day of the month, off days included.
   const fixedSalary = employee.payClass === "monthly" && !employee.requiresAttendance;
   const offDays = fixedSalary ? [] : paidOffDates(days, input.offDates, terms.paidOffDays);

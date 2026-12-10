@@ -1704,7 +1704,8 @@ const en = {
     trackingExempt: "Neither — owner",
     trackingHint: "An owner draws nothing through this system and appears on no payroll run.",
     earnsOvertime: "Earns overtime",
-    earnsOvertimeHint: "Unticked, hours past the duty boundary are recorded but never paid.",
+    earnsOvertimeHint:
+      "Unticked, hours past the duty boundary are recorded but never paid. On a fixed salary, unticked means the salary only: nothing is calculated from attendance.",
     paidOffDays: "Paid days off",
     paidOffDaysHint:
       "Each day off given by the company, a Sunday or a Saturday, pays one day of duty salary when spent at home. Worked, it pays double duty like any off day.",

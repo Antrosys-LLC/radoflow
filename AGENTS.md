@@ -94,6 +94,12 @@ Rules worth knowing before editing:
   entirely if they never punched. `scripts/apply-duty-rules.mjs` sets each
   person from the sheet; `scripts/make-department-flexible.mjs` is a blunt
   department-wide tool and ignores the sheet's per-person rule.
+- **A fixed salary with overtime off is the salary and nothing else** (the
+  office's decision, 2026-12-10). `requires_attendance = false` with
+  `overtime_eligible = false` (the imam, the GM, everyone the sheet marks No
+  Attd. or No Time Limit) prices no day at all: no Sunday, overtime, holiday,
+  second duty or lateness. Their punches are still recorded and counted. A
+  fixed salary with overtime on (Shahid Hussain) keeps the extras on top.
 - **A pay run is priced at the salary a profile held when it ran.** Changing a
   salary does not move an existing run; recalculate it.
 - **An approved or paid payslip is never repriced.** Recalculating a period

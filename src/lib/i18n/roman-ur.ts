@@ -1362,7 +1362,7 @@ const roman: Dictionary = {
     trackingHint: "Malik is nizam se kuch nahi leta aur kisi payroll mein nahi aata.",
     earnsOvertime: "Overtime milta hai",
     earnsOvertimeHint:
-      "Nishan na ho to duty se aage ke ghante darj to hote hain, ujrat nahi milti.",
+      "Nishan na ho to duty se aage ke ghante darj to hote hain, ujrat nahi milti. Fixed tankhwah par nishan na ho to sirf tankhwah, hazri se kuch hisaab nahi.",
     paidOffDays: "Chhutti ki tankhwah milti hai",
     paidOffDaysHint:
       "Company ki di hui har chhutti, Itwaar ho ya Hafta, ghar par guzre to ek din ki duty tankhwah milti hai. Kaam kiya to har chhutti ki tarah double duty.",

@@ -16,6 +16,7 @@ import { attendancePay } from "@/lib/payroll/attendance-pay";
 import { employedDaysInMonth } from "@/lib/payroll/employment";
 import { isDoubleDutyNote, isSunday, roundMoney } from "@/lib/payroll/hours";
 import { toEmployee, toLateTier } from "@/lib/payroll/mappers";
+import { readOffDates, withinEmployment } from "@/lib/payroll/off-dates";
 import { sundayHoursText, sundayPayText } from "@/lib/payroll/sunday-text";
 import {
   DEFAULT_PAY_RULE,
@@ -93,6 +94,7 @@ interface Person {
   payroll_exempt: boolean | null;
   salary_from: string | null;
   left_on: string | null;
+  paid_off_days: boolean | null;
 }
 
 /** One priced calendar date for one person. */
@@ -114,6 +116,8 @@ interface PricedDay {
   /** Sunday work written as normal x 2; empty when there is none. */
   offHoursText: string;
   offPayText: string;
+  /** An off Sunday (or paid day off) spent at home, paid once. */
+  paidOffHome: boolean;
 }
 
 function datesBetween(from: string, to: string): string[] {
@@ -162,7 +166,7 @@ export default async function DepthAttendanceLogPage({
     supabase
       .from("profiles")
       .select(
-        "id, full_name, employee_code, department_id, duty_hours, monthly_salary, worker_type, flexible_hours, weekend_hourly_rate, holiday_hourly_rate, requires_attendance, pay_class, hourly_rate, ot_hourly_rate, sunday_policy, overtime_eligible, payroll_exempt, salary_from, left_on",
+        "id, full_name, employee_code, department_id, duty_hours, monthly_salary, worker_type, flexible_hours, weekend_hourly_rate, holiday_hourly_rate, requires_attendance, pay_class, hourly_rate, ot_hourly_rate, sunday_policy, overtime_eligible, payroll_exempt, salary_from, left_on, paid_off_days",
       )
       .eq("status", "active")
       .order("full_name")
@@ -209,6 +213,9 @@ export default async function DepthAttendanceLogPage({
     `Could not read attendance for ${from} to ${to}`,
   );
   const dayOf = new Map(days.map((d) => [`${d.profile_id}|${d.work_date}`, d]));
+
+  // Off days from the calendar: an off Sunday at home is paid x 1 with no row.
+  const offDatesOf = await readOffDates(supabase, cohort, from, to);
 
   // The late ladder payroll reads, so a day's deduction here is the payslip's.
   const { data: lateRules } = await supabase
@@ -264,7 +271,10 @@ export default async function DepthAttendanceLogPage({
     doubleDuty: isDoubleDutyNote(row.note),
   });
 
-  const payOf = (person: Person, attendance: AttendanceDay[]) =>
+  const offDatesFor = (person: Person) =>
+    withinEmployment(offDatesOf.get(person.id) ?? [], person.salary_from, person.left_on);
+
+  const payOf = (person: Person, attendance: AttendanceDay[], offDates: string[]) =>
     attendancePay({
       employee: toEmployee(person as unknown as Record<string, unknown>),
       days: attendance,
@@ -277,12 +287,35 @@ export default async function DepthAttendanceLogPage({
         person.salary_from,
         person.left_on,
       ),
+      offDates,
     });
 
   function price(person: Person): PricedDay[] {
+    const offDates = new Set(offDatesFor(person));
     return dates.map((date) => {
       const row = dayOf.get(`${person.id}|${date}`) ?? null;
       const sunday = isSunday(date);
+      const home = row ? null : offDates.has(date) ? payOf(person, [], [date]) : null;
+      if (home && home.paidOff.amount > 0) {
+        return {
+          date,
+          row,
+          sunday,
+          hours: 0,
+          duty: 0,
+          overtime: 0,
+          offHours: 0,
+          lateMinutes: 0,
+          dayPay: 0,
+          overtimePay: 0,
+          offPay: home.paidOff.amount,
+          lateDeduction: 0,
+          total: home.paidOff.amount,
+          offHoursText: "",
+          offPayText: sundayPayText(0, 0, home.paidOff.amount),
+          paidOffHome: true,
+        };
+      }
       if (!row) {
         return {
           date,
@@ -300,9 +333,10 @@ export default async function DepthAttendanceLogPage({
           total: 0,
           offHoursText: "",
           offPayText: "",
+          paidOffHome: false,
         };
       }
-      const pay = payOf(person, [toDay(row)]);
+      const pay = payOf(person, [toDay(row)], offDates.has(date) ? [date] : []);
       const dayPay = pay.fixed ? 0 : pay.dayPay;
       return {
         date,
@@ -317,7 +351,12 @@ export default async function DepthAttendanceLogPage({
         overtimePay: pay.overtimePay,
         offPay: pay.offPay,
         offHoursText: sundayHoursText(pay.sunday.dutyHours, pay.sunday.overtimeHours),
-        offPayText: sundayPayText(pay.sunday.normalAmount, pay.sunday.overtimeAmount),
+        offPayText: sundayPayText(
+          pay.sunday.normalAmount,
+          pay.sunday.overtimeAmount,
+          pay.paidOff.amount,
+        ),
+        paidOffHome: false,
         lateDeduction: pay.lateDeduction,
         total: roundMoney(dayPay + pay.overtimePay + pay.offPay - pay.lateDeduction),
       };
@@ -332,6 +371,7 @@ export default async function DepthAttendanceLogPage({
         const row = dayOf.get(`${person.id}|${date}`);
         return row ? [toDay(row)] : [];
       }),
+      offDatesFor(person),
     );
     const sum = (pick: (d: PricedDay) => number) =>
       roundMoney(priced.reduce((t, d) => t + pick(d), 0));
@@ -363,7 +403,11 @@ export default async function DepthAttendanceLogPage({
       },
       sundayText: {
         hours: sundayHoursText(whole.sunday.dutyHours, whole.sunday.overtimeHours),
-        pay: sundayPayText(whole.sunday.normalAmount, whole.sunday.overtimeAmount),
+        pay: sundayPayText(
+          whole.sunday.normalAmount,
+          whole.sunday.overtimeAmount,
+          whole.paidOff.amount,
+        ),
       },
       item: itemOf.get(person.id) ?? null,
     };
@@ -774,6 +818,10 @@ function PersonCard({
                   <td className="px-2 py-1.5 whitespace-nowrap">
                     {status ? (
                       (statusLabels[status as AttendanceStatus] ?? status)
+                    ) : d.paidOffHome ? (
+                      <span className="text-success">
+                        {d.sunday ? "Sunday off · x 1" : "Day off · x 1"}
+                      </span>
                     ) : (
                       <span className="text-muted-foreground">No record</span>
                     )}

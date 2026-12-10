@@ -15,8 +15,10 @@ export interface AttendancePay {
   /** Base pay, including a marked second duty. */
   dayPay: number;
   overtimePay: number;
-  /** Sunday, holiday and off-day work. */
+  /** Sunday, holiday and off-day work, and off Sundays paid x 1 at home. */
   offPay: number;
+  /** Off days paid as one day without the double: "Sunday x 1". */
+  paidOff: { days: number; amount: number; label: string };
   lateDeduction: number;
   total: number;
   /** Days of salary behind `dayPay`: a short day with no fixed hours is a part. */
@@ -38,6 +40,7 @@ export interface AttendancePay {
 }
 
 const NO_SUNDAY = { dutyHours: 0, overtimeHours: 0, normalAmount: 0, overtimeAmount: 0 };
+const NO_PAID_OFF = { days: 0, amount: 0, label: "" };
 
 export function attendancePay(input: {
   employee: Employee;
@@ -73,6 +76,7 @@ export function attendancePay(input: {
       dayPay: 0,
       overtimePay: 0,
       offPay: 0,
+      paidOff: NO_PAID_OFF,
       lateDeduction: 0,
       total: 0,
       paidDays: 0,
@@ -90,18 +94,26 @@ export function attendancePay(input: {
     ...(offDates === undefined ? {} : { offDates }),
   });
   const line = (code: string) => result.lines.find((l) => l.code === code)?.amount ?? 0;
-  const dayPay = result.basePay;
+  const paidOffLine = result.lines.find((l) => l.code === "PAID_OFF");
+  const paidOff = paidOffLine
+    ? { days: paidOffLine.days ?? 0, amount: paidOffLine.amount, label: paidOffLine.label }
+    : NO_PAID_OFF;
+  // Base pay carries the paid days off; the screens show them with Sundays.
+  const dayPay = roundMoney(result.basePay - paidOff.amount);
   const overtimePay = line("OT");
-  const offPay = roundMoney(line("SUNDAY") + result.weekendPay + result.holidayPay);
+  const offPay = roundMoney(
+    line("SUNDAY") + result.weekendPay + result.holidayPay + paidOff.amount,
+  );
 
   return {
     ...worked,
     dayPay,
     overtimePay,
     offPay,
+    paidOff,
     lateDeduction: result.latePenalty,
     total: roundMoney(Math.max(0, dayPay + overtimePay + offPay - result.latePenalty)),
     sunday: result.lines.find((l) => l.code === "SUNDAY")?.sunday ?? NO_SUNDAY,
-    paidDays: result.dailyRate > 0 ? round2(dayPay / result.dailyRate) : 0,
+    paidDays: result.dailyRate > 0 ? round2(dayPay / result.dailyRate + paidOff.days) : 0,
   };
 }

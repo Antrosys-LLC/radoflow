@@ -6,6 +6,7 @@ import {
   dailyRate as dailyRateOf,
   daysInMonthOf,
   excessHours,
+  isSunday,
   overtimeRate,
   paidOffDates,
   roundMoney,
@@ -218,7 +219,7 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   const counts = countDays(days);
   // A fixed salary already covers every day of the month, off days included.
   const fixedSalary = employee.payClass === "monthly" && !employee.requiresAttendance;
-  const offDays = terms.paidOffDays && !fixedSalary ? paidOffDates(days, input.offDates) : [];
+  const offDays = fixedSalary ? [] : paidOffDates(days, input.offDates, terms.paidOffDays);
   const workingDays = countWorkingDays(days);
   const flaggedDays = flaggedDaysOf(days, rule, dutyHours, terms);
   const flaggedHours = roundMoney(flaggedDays.reduce((total, d) => total + d.hours, 0));
@@ -303,13 +304,14 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   }
 
   /*
-   * A paid day off is worth at least one day of duty salary. Stayed at home, it
-   * pays exactly that. Worked, it is paid like anybody's off day — duty at
-   * double on the Sunday line, the rest overtime — and this tops it up only
-   * when a short shift doubled comes to less than the day it would have paid
-   * at home. A full duty worked is two days, and needs no top-up.
+   * An off Sunday — and, for somebody marked `paid_off_days`, any off day — is
+   * worth at least one day of duty salary. Stayed at home, it pays exactly
+   * that: "Sunday x 1". Worked, it is the ordinary off-day double on the
+   * Sunday line, and this tops it up only when a short shift doubled comes to
+   * less than the day at home. A full duty worked is two days, no top-up.
    */
   let paidOff = 0;
+  let paidOffSundays = 0;
   if (offDays.length > 0) {
     const rate = isMonthly ? perDay : roundMoney(hourlyRate * dutyHours);
     const hourly = dutyHours > 0 ? rate / dutyHours : 0;
@@ -324,6 +326,7 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
       if (topUp > 0) {
         amount += topUp;
         paidOff += 1;
+        if (isSunday(date)) paidOffSundays += 1;
       }
     }
     amount = roundMoney(amount);
@@ -331,7 +334,7 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
       basePay = roundMoney(basePay + amount);
       lines.push({
         code: "PAID_OFF",
-        label: `Paid day${paidOff === 1 ? "" : "s"} off (${paidOff})`,
+        label: `${paidOffSundays === paidOff ? "Sunday" : "Day off"} x 1 (${paidOff} day${paidOff === 1 ? "" : "s"})`,
         kind: "base",
         days: paidOff,
         rate,

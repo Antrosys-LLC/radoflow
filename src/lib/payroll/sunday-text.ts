@@ -17,10 +17,12 @@ export function sundayHoursText(dutyHours: number, overtimeHours = 0): string {
   return parts.join(" + ");
 }
 
-export function sundayPayText(normalPay: number, overtimePay = 0): string {
+export function sundayPayText(normalPay: number, overtimePay = 0, paidOffPay = 0): string {
   const parts: string[] = [];
   if (normalPay > 0) parts.push(`${rupees(normalPay)} x 2 = ${rupees(normalPay * 2)}`);
   if (overtimePay > 0) parts.push(`OT ${rupees(overtimePay)}`);
+  // An off Sunday spent at home is paid once: "Rs 1,815 x 1".
+  if (paidOffPay > 0) parts.push(`${rupees(paidOffPay)} x 1`);
   return parts.join(" + ");
 }
 

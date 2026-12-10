@@ -3,20 +3,21 @@ import type { Database } from "@/lib/supabase/database.types";
 import { selectAllInBatches } from "@/lib/supabase/in-batches";
 
 /**
- * Each paid-days-off person's calendar off dates from `from` to `to`.
+ * Each person's calendar off dates from `from` to `to`.
  *
  * An off day spent at home leaves no attendance row, so the engine cannot find
  * it in attendance; `off_dates()` reads the working calendar instead (person,
- * department, factory day, weekly pattern). Only people with `paid_off_days`
- * are asked about, which is why a run over the whole factory stays cheap.
+ * department, factory day, weekly pattern). Everybody is asked about, because
+ * everybody's off Sunday is paid (the office's decision, 2026-12-10); the
+ * engine decides which of the dates count for whom.
  */
 export async function readOffDates(
   supabase: SupabaseClient<Database>,
-  people: readonly { id: string; paid_off_days?: boolean | null }[],
+  people: readonly { id: string }[],
   from: string,
   to: string,
 ): Promise<Map<string, string[]>> {
-  const ids = people.filter((p) => p.paid_off_days).map((p) => p.id);
+  const ids = people.map((p) => p.id);
   const rows = await selectAllInBatches<{ profile_id: string; day: string }>(
     ids,
     (batch, first, last) =>

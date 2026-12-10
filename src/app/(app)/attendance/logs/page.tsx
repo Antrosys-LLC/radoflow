@@ -419,7 +419,11 @@ export default async function AttendanceLogPage({
       sundayHours: pay.offHours,
       sundayPay: pay.offPay,
       sundayHoursText: sundayHoursText(pay.sunday.dutyHours, pay.sunday.overtimeHours),
-      sundayPayText: sundayPayText(pay.sunday.normalAmount, pay.sunday.overtimeAmount),
+      sundayPayText: sundayPayText(
+        pay.sunday.normalAmount,
+        pay.sunday.overtimeAmount,
+        pay.paidOff.amount,
+      ),
       overtimePay: pay.overtimePay,
       lateAmount: pay.lateDeduction,
       overtime: pay.overtimeHours,

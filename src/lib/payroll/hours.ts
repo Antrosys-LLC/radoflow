@@ -45,18 +45,24 @@ export interface DutyTerms {
 }
 
 /**
- * The dates a person with paid days off is paid for without working: every
- * off day among their attendance rows, and every calendar off date that has no
- * row at all (an off day spent at home leaves none). A row wins over the
- * calendar list, because it is what the day was priced as.
+ * The off days a person is paid at least one day for: every off Sunday, for
+ * everybody (the office's decision, 2026-12-10), and every other off day too
+ * for somebody marked `paid_off_days`. Read from their attendance rows and
+ * from the calendar's off dates that have no row (an off day spent at home
+ * leaves none). A row wins over the calendar list, because it is what the
+ * day was priced as: a Sunday the company opened is a workday, not off.
  */
 export function paidOffDates(
   days: readonly { workDate: string; dayType: string }[],
   offDates: readonly string[] = [],
+  everyOffDay = false,
 ): string[] {
+  const counts = (date: string) => everyOffDay || isSunday(date);
   const recorded = new Set(days.map((d) => d.workDate));
-  const paid = new Set(days.filter((d) => d.dayType === "off").map((d) => d.workDate));
-  for (const date of offDates) if (!recorded.has(date)) paid.add(date);
+  const paid = new Set(
+    days.filter((d) => d.dayType === "off" && counts(d.workDate)).map((d) => d.workDate),
+  );
+  for (const date of offDates) if (!recorded.has(date) && counts(date)) paid.add(date);
   return [...paid].sort();
 }
 

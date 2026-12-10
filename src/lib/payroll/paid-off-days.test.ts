@@ -86,10 +86,21 @@ describe("off days (the office's decision, 2026-12-10)", () => {
     expect(line(result, "PAID_OFF")).toBeUndefined();
   });
 
-  it("pays an unmarked person nothing for an off day at home", () => {
+  it("pays everybody an off Sunday at home as Sunday x 1", () => {
     const result = run(employee({ paidOffDays: false }), [day("2026-11-20")], ["2026-11-22"]);
+    expect(result.basePay).toBe(2000);
+    expect(line(result, "PAID_OFF")?.label).toBe("Sunday x 1 (1 day)");
+  });
+
+  it("pays an unmarked person nothing for a Saturday given off and spent at home", () => {
+    const result = run(employee({ paidOffDays: false }), [day("2026-11-20")], ["2026-11-21"]);
     expect(result.basePay).toBe(1000);
     expect(line(result, "PAID_OFF")).toBeUndefined();
+  });
+
+  it("names a marked person's mixed days off plainly", () => {
+    const result = run(employee(), [], ["2026-11-21", "2026-11-22"]);
+    expect(line(result, "PAID_OFF")?.label).toBe("Day off x 1 (2 days)");
   });
 
   it("lets a recorded day beat the calendar list", () => {

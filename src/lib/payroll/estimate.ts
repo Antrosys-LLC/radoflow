@@ -124,7 +124,7 @@ export async function estimateSalaries(
   const month = monthOf(from);
   const offDates = await readOffDates(
     supabase,
-    staff as { id: string; paid_off_days?: boolean | null }[],
+    staff,
     from,
     to,
   );

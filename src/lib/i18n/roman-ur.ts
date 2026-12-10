@@ -1363,6 +1363,9 @@ const roman: Dictionary = {
     earnsOvertime: "Overtime milta hai",
     earnsOvertimeHint:
       "Nishan na ho to duty se aage ke ghante darj to hote hain, ujrat nahi milti.",
+    paidOffDays: "Chhutti ki tankhwah milti hai",
+    paidOffDaysHint:
+      "Company ki di hui har chhutti, Itwaar ho ya Hafta, ghar par guzre to ek din ki duty tankhwah milti hai. Kaam kiya to har chhutti ki tarah double duty.",
     contractorNote:
       "Thekedaar ka koi hisab nahi hota. Use tay shuda raqam poori milti hai — chhuttiyon ki katoti nahi, overtime nahi, der par katoti nahi.",
     perDayLine: "{amount} rozana ({salary} ÷ is mahine ke {days} din)",

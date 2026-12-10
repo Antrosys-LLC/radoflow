@@ -1705,6 +1705,9 @@ const en = {
     trackingHint: "An owner draws nothing through this system and appears on no payroll run.",
     earnsOvertime: "Earns overtime",
     earnsOvertimeHint: "Unticked, hours past the duty boundary are recorded but never paid.",
+    paidOffDays: "Paid days off",
+    paidOffDaysHint:
+      "Each day off given by the company, a Sunday or a Saturday, pays one day of duty salary when spent at home. Worked, it pays double duty like any off day.",
     contractorNote:
       "Nothing is worked out for a contractor. They receive the agreed amount in full — no proration for days missed, no overtime, no late penalty.",
     perDayLine: "{amount} a day ({salary} ÷ {days} days this month)",

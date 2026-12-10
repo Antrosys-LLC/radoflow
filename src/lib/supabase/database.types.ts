@@ -2434,6 +2434,7 @@ export type Database = {
           email: string | null
           employee_code: string
           flexible_hours: boolean
+          paid_off_days: boolean
           full_name: string
           holiday_hourly_rate: number | null
           hourly_rate: number
@@ -2475,6 +2476,7 @@ export type Database = {
           email?: string | null
           employee_code: string
           flexible_hours?: boolean
+          paid_off_days?: boolean
           full_name: string
           holiday_hourly_rate?: number | null
           hourly_rate?: number
@@ -2516,6 +2518,7 @@ export type Database = {
           email?: string | null
           employee_code?: string
           flexible_hours?: boolean
+          paid_off_days?: boolean
           full_name?: string
           holiday_hourly_rate?: number | null
           hourly_rate?: number
@@ -3415,6 +3418,10 @@ export type Database = {
       effective_day_type: {
         Args: { p_day: string; p_profile: string }
         Returns: Database["public"]["Enums"]["day_type"]
+      }
+      off_dates: {
+        Args: { p_from: string; p_profiles: string[]; p_to: string }
+        Returns: { day: string; profile_id: string }[]
       }
       refresh_day_types: {
         Args: { p_day: string; p_site: string }

@@ -7,6 +7,7 @@ import {
   daysInMonthOf,
   excessHours,
   overtimeRate,
+  paidOffDates,
   roundMoney,
   secondDutyHours,
   splitDayHours,
@@ -58,6 +59,13 @@ export interface PayrollInput {
    * Omitted, they were there the whole month.
    */
   employedDays?: number;
+  /**
+   * The dates in the period this person's working calendar calls off
+   * (`off_dates()`), inside the days they were employed. Only someone with
+   * `paidOffDays` reads it: an off day they spent at home has no attendance
+   * row, and is paid all the same.
+   */
+  offDates?: readonly string[];
 }
 
 /**
@@ -129,12 +137,13 @@ function premiumPay(
   rule: PayRule,
   weekendRate: number,
   holidayRate: number,
+  terms: DutyTerms = {},
 ): { weekendPay: number; holidayPay: number } {
   let weekendPay = 0;
   let holidayPay = 0;
 
   for (const day of days) {
-    const buckets = splitDayHours(day, rule);
+    const buckets = splitDayHours(day, rule, undefined, terms);
     if (buckets.weekend > 0) {
       weekendPay += buckets.weekend * rateFor(day, weekendRate);
     }
@@ -202,10 +211,14 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
   const terms = {
     overtimeEligible: employee.overtimeEligible ?? true,
     sundayPolicy: employee.sundayPolicy ?? ("off" as const),
+    paidOffDays: employee.paidOffDays ?? false,
   };
 
   const hours: HourBuckets = accumulateHours(days, rule, dutyHours, terms);
   const counts = countDays(days);
+  // A fixed salary already covers every day of the month, off days included.
+  const fixedSalary = employee.payClass === "monthly" && !employee.requiresAttendance;
+  const offDays = terms.paidOffDays && !fixedSalary ? paidOffDates(days, input.offDates) : [];
   const workingDays = countWorkingDays(days);
   const flaggedDays = flaggedDaysOf(days, rule, dutyHours, terms);
   const flaggedHours = roundMoney(flaggedDays.reduce((total, d) => total + d.hours, 0));
@@ -287,6 +300,44 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
       rate: hourlyRate,
       amount: basePay,
     });
+  }
+
+  /*
+   * A paid day off is worth at least one day of duty salary. Stayed at home, it
+   * pays exactly that. Worked, it is paid like anybody's off day — duty at
+   * double on the Sunday line, the rest overtime — and this tops it up only
+   * when a short shift doubled comes to less than the day it would have paid
+   * at home. A full duty worked is two days, and needs no top-up.
+   */
+  let paidOff = 0;
+  if (offDays.length > 0) {
+    const rate = isMonthly ? perDay : roundMoney(hourlyRate * dutyHours);
+    const hourly = dutyHours > 0 ? rate / dutyHours : 0;
+    const recorded = new Map(days.map((d) => [d.workDate, d]));
+    let amount = 0;
+    for (const date of offDays) {
+      const day = recorded.get(date);
+      const doubled = day
+        ? sundayPayOf([day], rule, dutyHours, terms, { dutyHourly: hourly, overtime: 0 }).amount
+        : 0;
+      const topUp = Math.max(0, rate - doubled);
+      if (topUp > 0) {
+        amount += topUp;
+        paidOff += 1;
+      }
+    }
+    amount = roundMoney(amount);
+    if (amount > 0) {
+      basePay = roundMoney(basePay + amount);
+      lines.push({
+        code: "PAID_OFF",
+        label: `Paid day${paidOff === 1 ? "" : "s"} off (${paidOff})`,
+        kind: "base",
+        days: paidOff,
+        rate,
+        amount,
+      });
+    }
   }
 
   // Base pay counts a date once; a marked second duty is paid on top. Hourly
@@ -463,7 +514,8 @@ export function calculatePayroll(input: PayrollInput): PayrollResult {
     daysPresent: counts.present,
     daysAbsent: counts.absent,
     daysLeave: counts.leave,
-    workingDays,
+    // Days of salary earned: worked days, and days off paid as days.
+    workingDays: workingDays + paidOff,
     dailyRate: perDay,
 
     basePay,

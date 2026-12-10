@@ -87,6 +87,7 @@ export async function updateUserPay(_prev: PayResult, form: FormData): Promise<P
     sunday_policy: sundayPolicy,
     ...trackingFlags(noAttendance ? "salary_only" : text(form, "tracking")),
     overtime_eligible: form.get("overtime_eligible") !== null,
+    paid_off_days: form.get("paid_off_days") !== null,
   };
 
   /*
@@ -99,7 +100,7 @@ export async function updateUserPay(_prev: PayResult, form: FormData): Promise<P
     const { data: before } = await supabase
       .from("profiles")
       .select(
-        "full_name, worker_type, pay_class, monthly_salary, hourly_rate, duty_hours, sunday_policy, overtime_eligible, requires_attendance",
+        "full_name, worker_type, pay_class, monthly_salary, hourly_rate, duty_hours, sunday_policy, overtime_eligible, paid_off_days, requires_attendance",
       )
       .eq("id", userId)
       .maybeSingle();
@@ -115,6 +116,7 @@ export async function updateUserPay(_prev: PayResult, form: FormData): Promise<P
         duty_hours: "Salary covers",
         sunday_policy: "Sunday",
         overtime_eligible: "Earns overtime",
+        paid_off_days: "Paid days off",
         requires_attendance: "Attendance kept",
       },
     );
@@ -146,6 +148,7 @@ export async function updateUserPay(_prev: PayResult, form: FormData): Promise<P
       // than to two columns that can contradict each other.
       ...trackingFlags(noAttendance ? "salary_only" : text(form, "tracking")),
       overtime_eligible: form.get("overtime_eligible") !== null,
+      paid_off_days: form.get("paid_off_days") !== null,
     })
     .eq("id", userId);
 

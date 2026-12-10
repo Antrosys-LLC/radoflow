@@ -95,12 +95,14 @@ describe("hour bucketing", () => {
     expect(buckets).toEqual({ regular: 0, overtime: 0, weekend: 10, holiday: 0 });
   });
 
-  it("treats work on a declared off-day as weekend-rated", () => {
+  it("treats work on any declared off-day like a Sunday (2026-12-10)", () => {
     const buckets = splitDayHours(
       day({ workDate: "2026-08-05", dayType: "off", hoursWorked: 6 }),
       rule,
     );
-    expect(buckets.weekend).toBe(6);
+    // Off-day hours are priced on the Sunday line: duty double, the rest overtime.
+    expect(buckets.overtime).toBe(6);
+    expect(buckets.weekend).toBe(0);
     expect(buckets.regular).toBe(0);
   });
 
@@ -355,14 +357,21 @@ describe("hour bucketing", () => {
     expect(countWorkingDays(days)).toBe(2);
   });
 
-  it("counts neither Sundays, absence nor leave as working days", () => {
+  it("counts neither off days, absence nor leave as working days", () => {
     const days = [
-      day({ workDate: "2026-08-02", hoursWorked: 12 }), // Sunday, worked
+      day({ workDate: "2026-08-02", dayType: "off", hoursWorked: 12 }), // Sunday off, worked
       day({ workDate: "2026-08-03", hoursWorked: 0, status: "absent" }),
       day({ workDate: "2026-08-04", hoursWorked: 0, status: "leave" }),
       day({ workDate: "2026-08-05", hoursWorked: 8 }),
     ];
     expect(countWorkingDays(days)).toBe(1);
+  });
+
+  it("counts a Sunday the company opened as one ordinary day (2026-12-10)", () => {
+    const opened = day({ workDate: "2026-08-02", dayType: "workday", hoursWorked: 8 });
+    expect(countWorkingDays([opened])).toBe(1);
+    // Absent from an opened Sunday is a day not earned, like any workday.
+    expect(countWorkingDays([{ ...opened, hoursWorked: 0, status: "absent" }])).toBe(0);
   });
 });
 

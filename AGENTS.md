@@ -53,6 +53,19 @@ Rules worth knowing before editing:
   2026-12-09): duty at double, the rest overtime, no base pay, no lateness
   (`isDoubleDutyDay`). This replaced the flat holiday rate. Somebody on no
   overtime still gets the doubled duty on a holiday.
+- **Every off day is paid like a Sunday, and a Sunday the company opens is an
+  ordinary day** (the office's decision, 2026-12-10). `isDoubleDutyDay` is any
+  `off` day — the factory's Sunday or a Saturday given to one person — or a
+  holiday: worked, duty counts double and the rest is overtime. A Sunday the
+  calendar sets to `workday` earns one day like any workday, and nothing if
+  missed (`countWorkingDays` skips off days, not Sundays).
+- **A paid day off is worth at least one duty salary.** Someone marked
+  `profiles.paid_off_days` is paid `daily rate` for an off day spent at home
+  (`PAID_OFF` line, `paidOffDates` in `hours.ts`). Worked, it is the ordinary
+  double above, not three days; `PAID_OFF` only tops up a short shift whose
+  double comes to less than the day at home. An off day spent at home has no
+  attendance row, so callers pass `offDates` from `off_dates()`
+  (`readOffDates`). A fixed salary already covers it.
 - **Two duties on one date are marked by hand, never guessed** (the office's
   decision for one person's 24-hour stays, 2026-12-09). `[double duty]` in an
   attendance day's note makes that date's duty twice as long: a working day pays

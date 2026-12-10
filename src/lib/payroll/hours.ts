@@ -37,6 +37,27 @@ export interface DutyTerms {
   overtimeEligible?: boolean;
   /** `adjust_in_leave` repays a worked Sunday with a day off, not with money. */
   sundayPolicy?: SundayPolicy;
+  /**
+   * Their off days are paid days: one day of duty salary for staying home, and
+   * the ordinary off-day double for working one (never less than the day).
+   */
+  paidOffDays?: boolean;
+}
+
+/**
+ * The dates a person with paid days off is paid for without working: every
+ * off day among their attendance rows, and every calendar off date that has no
+ * row at all (an off day spent at home leaves none). A row wins over the
+ * calendar list, because it is what the day was priced as.
+ */
+export function paidOffDates(
+  days: readonly { workDate: string; dayType: string }[],
+  offDates: readonly string[] = [],
+): string[] {
+  const recorded = new Set(days.map((d) => d.workDate));
+  const paid = new Set(days.filter((d) => d.dayType === "off").map((d) => d.workDate));
+  for (const date of offDates) if (!recorded.has(date)) paid.add(date);
+  return [...paid].sort();
 }
 
 /**
@@ -53,12 +74,14 @@ export function isSunday(workDate: string): boolean {
 }
 
 /**
- * A day whose duty hours count double: a Sunday the calendar left off, or an
- * official holiday on any weekday (the office's decision, 2026-12-09). Neither
- * is a working day, so neither earns base pay.
+ * A day whose duty hours count double: any day the calendar calls off — the
+ * factory's Sunday, or a Saturday given to one person — or an official holiday
+ * (the office's decisions, 2026-12-09 and 2026-12-10). None is a working day,
+ * so none earns base pay. A Sunday the company opened is a `workday` and is
+ * paid once, like any other.
  */
 export function isDoubleDutyDay(day: { workDate: string; dayType: string }): boolean {
-  return day.dayType === "holiday" || (isSunday(day.workDate) && day.dayType === "off");
+  return day.dayType === "holiday" || day.dayType === "off";
 }
 
 /** Written into an attendance day's note to count it as two duties. */
@@ -403,7 +426,7 @@ export function accumulateHours(
 }
 
 /**
- * Days that earn base pay: attended, and not a Sunday.
+ * Days that earn base pay: attended, and not an off day or a holiday.
  *
  * Length does not matter here. Someone who clocks two hours and someone who
  * clocks eight both earn one working day; hours only count above the duty
@@ -412,7 +435,11 @@ export function accumulateHours(
  */
 export function countWorkingDays(days: readonly AttendanceDay[]): number {
   return days.reduce((total, day) => {
-    if (isSunday(day.workDate) || day.dayType === "holiday") return total;
+    // Off days and holidays are paid through `sundayPay` (and `paidOffDates`).
+    // A Sunday the company opened as a workday earns its day here, once; one
+    // opened at the weekend rate is paid by that rate, as it always was.
+    if (isDoubleDutyDay(day)) return total;
+    if (isSunday(day.workDate) && day.dayType === "weekend_working") return total;
     const attended = day.status === "present" || day.status === "partial";
     return attended ? total + 1 : total;
   }, 0);
@@ -435,7 +462,8 @@ export function creditedDays(
   const duty = dutyHours > 0 ? dutyHours : rule.standardHoursPerDay;
   return round2(
     days.reduce((total, day) => {
-      if (isSunday(day.workDate) || day.dayType === "holiday") return total;
+      if (isDoubleDutyDay(day)) return total;
+      if (isSunday(day.workDate) && day.dayType === "weekend_working") return total;
       if (day.status !== "present" && day.status !== "partial") return total;
       return total + Math.min(1, workedHoursOf(day, rule) / duty);
     }, 0),

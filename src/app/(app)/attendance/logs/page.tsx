@@ -38,6 +38,7 @@ import {
 import { attendancePay } from "@/lib/payroll/attendance-pay";
 import { employedDaysInMonth } from "@/lib/payroll/employment";
 import { toEmployee, toLateTier } from "@/lib/payroll/mappers";
+import { readOffDates, withinEmployment } from "@/lib/payroll/off-dates";
 import { sundayHoursText, sundayPayText } from "@/lib/payroll/sunday-text";
 import {
   DEFAULT_PAY_RULE,
@@ -177,6 +178,7 @@ type LogPerson = CohortPerson & {
   flexible_hours: boolean;
   salary_from: string | null;
   left_on: string | null;
+  paid_off_days: boolean | null;
 };
 
 interface CohortPerson {
@@ -246,7 +248,7 @@ export default async function AttendanceLogPage({
     supabase
       .from("profiles")
       .select(
-        "id, full_name, employee_code, department_id, duty_hours, monthly_salary, worker_type, requires_attendance, flexible_hours, weekend_hourly_rate, holiday_hourly_rate, pay_class, hourly_rate, ot_hourly_rate, sunday_policy, overtime_eligible, payroll_exempt, salary_from, left_on",
+        "id, full_name, employee_code, department_id, duty_hours, monthly_salary, worker_type, requires_attendance, flexible_hours, weekend_hourly_rate, holiday_hourly_rate, pay_class, hourly_rate, ot_hourly_rate, sunday_policy, overtime_eligible, payroll_exempt, salary_from, left_on, paid_off_days",
       )
       .eq("status", "active")
       .order("full_name")
@@ -359,6 +361,9 @@ export default async function AttendanceLogPage({
     byProfile.set(row.profile_id, list);
   }
 
+  // The off days of the people paid for them, including days they stayed home.
+  const offDates = await readOffDates(supabase, cohort, from, to);
+
   /** Turns one person's stored days into the buckets and pay payroll would produce. */
   function summarise(profileId: string): Summary {
     const record = allPeople.find((p) => p.id === profileId);
@@ -390,6 +395,11 @@ export default async function AttendanceLogPage({
         record?.salary_from,
         record?.left_on,
       ),
+      offDates: withinEmployment(
+        offDates.get(profileId) ?? [],
+        record?.salary_from,
+        record?.left_on,
+      ),
     });
 
     return {
@@ -399,6 +409,7 @@ export default async function AttendanceLogPage({
         splitDayHours(d, rule, dutyHours, {
           overtimeEligible: employee.overtimeEligible ?? true,
           sundayPolicy: employee.sundayPolicy ?? "off",
+          paidOffDays: employee.paidOffDays ?? false,
         }),
       ),
       workingDays: countWorkingDays(asDays),

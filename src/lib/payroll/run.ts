@@ -11,6 +11,7 @@ import {
 } from "./ledger";
 import { daysBetween, daysInMonthOf, isDoubleDutyNote, roundMoney } from "./hours";
 import { toEmployee, toLateTier, toPayComponent, toPayRule } from "./mappers";
+import { readOffDates, withinEmployment } from "./off-dates";
 import type { AttendanceDay, DayType, PayComponent, PayrollResult } from "./types";
 import { PAGE_SIZE, selectAllInBatches } from "@/lib/supabase/in-batches";
 import { isSchemaOutOfDate } from "@/lib/supabase/schema-error";
@@ -98,7 +99,7 @@ export async function runPayrollForPeriod(periodId: string): Promise<RunSummary>
     supabase
       .from("profiles")
       .select(
-        "id, status, left_on, employee_code, full_name, pay_class, requires_attendance, monthly_salary, hourly_rate, ot_hourly_rate, weekend_hourly_rate, holiday_hourly_rate, department_id, site_id, shift_id, worker_type, payroll_exempt, duty_hours, sunday_policy, overtime_eligible, flexible_hours",
+        "id, status, left_on, employee_code, full_name, pay_class, requires_attendance, monthly_salary, hourly_rate, ot_hourly_rate, weekend_hourly_rate, holiday_hourly_rate, department_id, site_id, shift_id, worker_type, payroll_exempt, duty_hours, sunday_policy, overtime_eligible, flexible_hours, paid_off_days",
       )
       .eq("site_id", period.site_id)
       /*
@@ -323,6 +324,9 @@ export async function runPayrollForPeriod(periodId: string): Promise<RunSummary>
   }
   const monthStart = `${period.period_start.slice(0, 7)}-01`;
 
+  // The off days of everybody paid for them, including the ones they stayed home.
+  const offDates = await readOffDates(supabase, staff, period.period_start, period.period_end);
+
   for (const person of staff) {
     /*
      * A contract firm is billed once, below. An exempt person draws nothing
@@ -371,6 +375,11 @@ export async function runPayrollForPeriod(periodId: string): Promise<RunSummary>
       employedDays: employedDaysInMonth(
         monthStart,
         daysInMonth,
+        salaryFrom.get(person.id),
+        (person as unknown as { left_on?: string | null }).left_on,
+      ),
+      offDates: withinEmployment(
+        offDates.get(person.id) ?? [],
         salaryFrom.get(person.id),
         (person as unknown as { left_on?: string | null }).left_on,
       ),

@@ -191,6 +191,11 @@ export interface Employee {
    * are worked, rather than a whole day for turning up. Never late.
    */
   flexibleHours?: boolean;
+  /**
+   * Every off day in their working calendar is paid as one day of duty salary,
+   * worked or not, with no overtime (the office's decision, 2026-12-10).
+   */
+  paidOffDays?: boolean;
   /** Negotiated premium rates. Null falls back to the site rule. */
   otHourlyRate?: number | null;
   weekendHourlyRate?: number | null;

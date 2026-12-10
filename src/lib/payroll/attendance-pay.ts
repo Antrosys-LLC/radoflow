@@ -46,12 +46,15 @@ export function attendancePay(input: {
   tiers: readonly LatePenaltyTier[];
   daysInMonth: number;
   employedDays?: number;
+  /** Calendar off dates, so an off day spent at home is still paid. */
+  offDates?: readonly string[];
 }): AttendancePay {
-  const { employee, days, rule, tiers, daysInMonth, employedDays } = input;
+  const { employee, days, rule, tiers, daysInMonth, employedDays, offDates } = input;
   const dutyHours = employee.dutyHours ?? rule.standardHoursPerDay;
   const terms = {
     overtimeEligible: employee.overtimeEligible ?? true,
     sundayPolicy: employee.sundayPolicy ?? ("off" as const),
+    paidOffDays: employee.paidOffDays ?? false,
   };
   const hours = accumulateHours(days, rule, dutyHours, terms);
   const sunday = sundayWork(days, rule, dutyHours, terms);
@@ -84,6 +87,7 @@ export function attendancePay(input: {
     latePenaltyTiers: tiers,
     daysInMonth,
     ...(employedDays === undefined ? {} : { employedDays }),
+    ...(offDates === undefined ? {} : { offDates }),
   });
   const line = (code: string) => result.lines.find((l) => l.code === code)?.amount ?? 0;
   const dayPay = result.basePay;

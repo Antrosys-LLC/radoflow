@@ -4,6 +4,7 @@ import { calculatePayroll } from "./engine";
 import { daysBetween, daysInMonthOf, isDoubleDutyNote } from "./hours";
 import { ledgerFor, monthOf, type AdjustmentRow, type LoanRow, type RecoveryRow } from "./ledger";
 import { toEmployee, toLateTier, toPayComponent, toPayRule } from "./mappers";
+import { readOffDates } from "./off-dates";
 import type { AttendanceDay, DayType, Employee, PayComponent, PayrollResult } from "./types";
 import type { Database } from "@/lib/supabase/database.types";
 import { selectAllInBatches, selectInBatches } from "@/lib/supabase/in-batches";
@@ -60,7 +61,7 @@ export interface EstimateOptions {
 }
 
 const PROFILE_COLUMNS =
-  "id, employee_code, full_name, pay_class, requires_attendance, monthly_salary, hourly_rate, ot_hourly_rate, weekend_hourly_rate, holiday_hourly_rate, department_id, site_id, shift_id, worker_type, payroll_exempt, duty_hours, sunday_policy, overtime_eligible, flexible_hours";
+  "id, employee_code, full_name, pay_class, requires_attendance, monthly_salary, hourly_rate, ot_hourly_rate, weekend_hourly_rate, holiday_hourly_rate, department_id, site_id, shift_id, worker_type, payroll_exempt, duty_hours, sunday_policy, overtime_eligible, flexible_hours, paid_off_days";
 
 interface AttendanceRow {
   profile_id: string | null;
@@ -121,6 +122,12 @@ export async function estimateSalaries(
     ]);
 
   const month = monthOf(from);
+  const offDates = await readOffDates(
+    supabase,
+    staff as { id: string; paid_off_days?: boolean | null }[],
+    from,
+    to,
+  );
   const ledger = options.includeLedger
     ? await ledgerOf(supabase, ids, month)
     : { adjustments: [], loans: [], recoveries: [] };
@@ -194,6 +201,7 @@ export async function estimateSalaries(
         latePenaltyTiers: tiers,
         daysInMonth,
         periodDays,
+        offDates: offDates.get(employee.id) ?? [],
       }),
     });
   }

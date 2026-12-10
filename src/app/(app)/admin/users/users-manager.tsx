@@ -83,6 +83,7 @@ export interface UserRow {
   sundayPolicy: "off" | "optional" | "compulsory" | "adjust_in_leave";
   /** False pays no overtime at all, on any day. */
   overtimeEligible: boolean;
+  paidOffDays: boolean;
   requiresAttendance: boolean;
   /** No in or out time enforced: never recorded late. */
   flexibleHours: boolean;
@@ -1211,6 +1212,7 @@ function PersonDetailDialog({
           label={t.users.earnsOvertime}
           value={user.overtimeEligible ? t.common.yes : t.common.no}
         />
+        <Fact label={t.users.paidOffDays} value={user.paidOffDays ? t.common.yes : t.common.no} />
         <Fact
           label={t.profile.clockInRequired}
           value={user.requiresAttendance ? t.common.yes : t.common.no}
@@ -1818,6 +1820,20 @@ function PayDialog({ user, onClose }: { user: UserRow; onClose: () => void }) {
               {t.users.earnsOvertime}
               <span className="block text-xs font-normal text-muted-foreground">
                 {t.users.earnsOvertimeHint}
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2.5 text-sm font-semibold text-foreground">
+            <input
+              type="checkbox"
+              name="paid_off_days"
+              defaultChecked={user.paidOffDays}
+              className="mt-0.5 size-4 rounded border-input"
+            />
+            <span>
+              {t.users.paidOffDays}
+              <span className="block text-xs font-normal text-muted-foreground">
+                {t.users.paidOffDaysHint}
               </span>
             </span>
           </label>

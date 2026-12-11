@@ -8,6 +8,7 @@ import { isSchemaOutOfDate } from "@/lib/supabase/schema-error";
 import { createClient } from "@/lib/supabase/server";
 
 import { ApprovalsScreen, type RequestView } from "./approvals-screen";
+import { LeaveQueue, type LeaveView } from "./leave-queue";
 
 export const metadata: Metadata = {
   title: { absolute: "Approvals | Rado Dyeing and Textile" },
@@ -97,7 +98,53 @@ export default async function ApprovalsPage() {
     session.permissions.has("payroll.approve") ||
     session.permissions.has("attendance.approve");
 
+  /*
+   * Leave filed from My Record. The row policy limits the read to what this
+   * person may see; only someone holding a leave approval permission is shown
+   * the queue, and only requests that are not their own.
+   */
+  const decidesLeave =
+    session.isSuperuser ||
+    leader ||
+    session.permissions.has("leave.approve") ||
+    session.permissions.has("leave.approve.all");
+  let leave: LeaveView[] = [];
+  if (decidesLeave) {
+    const [{ data: waiting }, { data: types }] = await Promise.all([
+      supabase
+        .from("leave_requests")
+        .select("id, profile_id, leave_type_id, from_date, to_date, days, reason")
+        .eq("status", "pending")
+        .neq("profile_id", session.userId)
+        .order("from_date"),
+      supabase.from("leave_types").select("id, name"),
+    ]);
+    const askers = [...new Set((waiting ?? []).map((row) => row.profile_id))];
+    const { data: who } = askers.length
+      ? await supabase.from("employee_directory").select("id, full_name").in("id", askers)
+      : { data: [] };
+    const nameOfAsker = new Map((who ?? []).map((p) => [p.id, p.full_name ?? ""]));
+    const typeName = new Map((types ?? []).map((type) => [type.id, type.name]));
+    leave = (waiting ?? []).map((row) => ({
+      id: row.id,
+      name: nameOfAsker.get(row.profile_id) ?? "",
+      type: typeName.get(row.leave_type_id) ?? "Leave",
+      from: row.from_date,
+      to: row.to_date,
+      days: Number(row.days),
+      reason: row.reason,
+    }));
+  }
+
   return (
-    <ApprovalsScreen requests={view} me={session.userId} canDecide={canDecide} isLeader={leader} />
+    <>
+      <LeaveQueue requests={leave} />
+      <ApprovalsScreen
+        requests={view}
+        me={session.userId}
+        canDecide={canDecide}
+        isLeader={leader}
+      />
+    </>
   );
 }

@@ -1,5 +1,5 @@
 import type { NavIconName } from "@/components/nav-icons";
-import { isCLevel } from "@/lib/auth/antrosys";
+import { isCLevel, isLeadership } from "@/lib/auth/antrosys";
 import type { Session } from "@/lib/auth/session";
 import type { Dictionary } from "@/lib/i18n";
 
@@ -40,6 +40,11 @@ export interface NavItem {
    * left untranslated English. Key it when something puts it on a screen.
    */
   description?: string;
+  /**
+   * Hidden from leadership (owner, C-Level, Antrosys), who already see the
+   * whole factory: My Record is for everybody whose view is their own.
+   */
+  staffOnly?: boolean;
 }
 
 /** A parent in the menu that opens onto its pages. It has no page of its own. */
@@ -68,6 +73,14 @@ const WORK_MENU: readonly NavEntry[] = [
     icon: "dashboard",
     requires: [],
     description: "Your day at a glance",
+  },
+  {
+    href: "/me",
+    labelKey: "myRecord",
+    icon: "profile",
+    requires: [],
+    staffOnly: true,
+    description: "Your own attendance, pay, canteen meals and access, from day one",
   },
   {
     labelKey: "attendanceManagement",
@@ -246,7 +259,9 @@ export function settingsFor(session: Session | null): NavItem[] {
 
 function visible(items: readonly NavItem[], session: Session | null): NavItem[] {
   return items.filter(
-    (item) => item.requires.length === 0 || item.requires.some((p) => session?.permissions.has(p)),
+    (item) =>
+      !(item.staffOnly && isLeadership(session)) &&
+      (item.requires.length === 0 || item.requires.some((p) => session?.permissions.has(p))),
   );
 }
 
@@ -279,5 +294,6 @@ export function landingPathFor(session: Session | null): string {
    * thing they came to do.
    */
   if (session.permissions.has("gate.log")) return "/gate";
-  return "/me/settings";
+  // Somebody who can see only themselves lands on their own record.
+  return "/me";
 }
